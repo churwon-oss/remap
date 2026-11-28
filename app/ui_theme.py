@@ -84,11 +84,11 @@ TOKENS_CSS = """
   --rm-on-dark:#fffaf0;
 
   /* ---- team colours (fixed by the game rules) -------------------------- */
-  --rm-team-a:#3b82f6;
-  --rm-team-b:#ef4444;
-  --rm-team-c:#facc15;
-  --rm-team-d:#22c55e;
-  --rm-team-e:#94a3b8;
+  --rm-team-a:#3f8fe0;
+  --rm-team-b:#e8513f;
+  --rm-team-c:#ffd341;
+  --rm-team-d:#2f9e4f;
+  --rm-team-e:#9aa6b4;
 
   /* ---- outlines ------------------------------------------------------- */
   --rm-bw:3px;
@@ -654,11 +654,11 @@ canvas{
   border:var(--rm-line-s);border-radius:var(--rm-r-chip);
   color:#fff;font-weight:900;font-size:var(--rm-fs-micro);
   text-shadow:0 1px 0 rgba(30,42,56,.5);box-shadow:0 3px 0 rgba(30,42,56,.26)}
-.teamChip.team-A{background:linear-gradient(180deg,#7fb2ff,var(--rm-team-a))}
-.teamChip.team-B{background:linear-gradient(180deg,#ff8f8f,var(--rm-team-b))}
-.teamChip.team-C{background:linear-gradient(180deg,#ffe683,var(--rm-team-c));color:#4a3a00;text-shadow:none}
-.teamChip.team-D{background:linear-gradient(180deg,#78e49c,var(--rm-team-d))}
-.teamChip.team-E{background:linear-gradient(180deg,#c3cedd,var(--rm-team-e))}
+.teamChip.team-A{background:linear-gradient(180deg,#8ab9ea,var(--rm-team-a))}
+.teamChip.team-B{background:linear-gradient(180deg,#f59081,var(--rm-team-b))}
+.teamChip.team-C{background:linear-gradient(180deg,#ffe58c,var(--rm-team-c));color:#4a3a00;text-shadow:none}
+.teamChip.team-D{background:linear-gradient(180deg,#6fc987,var(--rm-team-d))}
+.teamChip.team-E{background:linear-gradient(180deg,#c5cdd6,var(--rm-team-e))}
 
 /* =========================================================================
    EMPTY STATES

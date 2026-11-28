@@ -43,10 +43,13 @@ body.show-top-leave .topLeaveBtn{display:inline-flex}
   background:linear-gradient(180deg,#fffdf6,var(--rm-paper-edge));
   font-size:var(--rm-fs-mini);font-weight:900;color:var(--rm-ink);
   box-shadow:0 3px 0 rgba(30,42,56,.26)}
-.joinMascotLineup{
-  width:min(430px,88vw);display:block;margin:2px auto -10px;
-  filter:drop-shadow(0 12px 10px rgba(30,42,56,.26));
-  animation:rmFloat 5.6s ease-in-out infinite}
+.mascotLineup{display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,1.6vw,14px)}
+.mascotLineup img{
+  width:var(--mascot,74px);height:var(--mascot,74px);display:block;
+  filter:drop-shadow(0 8px 7px rgba(30,42,56,.26));
+  animation:rmFloat 3.4s ease-in-out infinite;
+  animation-delay:calc(var(--i,0) * -0.55s)}
+.joinMascotLineup{--mascot:clamp(50px,14vw,84px);margin:2px auto -6px}
 .joinMascotStage{position:relative;display:flex;flex-direction:column;align-items:center}
 .joinMascotStage::after{content:"";width:min(400px,80vw);height:17px;border-radius:50%;
   background:radial-gradient(ellipse,rgba(30,42,56,.26),transparent 70%)}
@@ -665,7 +668,7 @@ body{min-height:100vh}
 
 .teacherFooterRow{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
   margin-top:18px;padding-top:14px;border-top:var(--rm-bw-s) dashed rgba(30,42,56,.24)}
-.teacherMascotLineup{width:min(320px,52vw);filter:drop-shadow(0 8px 7px rgba(30,42,56,.22))}
+.teacherMascotLineup{--mascot:clamp(40px,6vw,62px);justify-content:flex-start}
 .teacherFooterMeta{display:flex;flex-direction:column;gap:9px;align-items:flex-end;flex:1 1 320px}
 .teacherMusicPanel{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:8px 11px;
   border:var(--rm-line-s);border-radius:var(--rm-r-chip);
@@ -1354,51 +1357,128 @@ window.RemapWorld=(function(){
      MOVING PARTS
      =================================================================== */
 
+  /* A four-point sparkle, the one twinkle shape used across the world. */
+  function sparkle(c,x,y,r,alpha){
+    c.save();
+    c.globalAlpha=alpha;
+    c.fillStyle='#fff6c9';
+    c.beginPath();
+    c.moveTo(x,y-r);
+    c.quadraticCurveTo(x+r*0.22,y-r*0.22,x+r,y);
+    c.quadraticCurveTo(x+r*0.22,y+r*0.22,x,y+r);
+    c.quadraticCurveTo(x-r*0.22,y+r*0.22,x-r,y);
+    c.quadraticCurveTo(x-r*0.22,y-r*0.22,x,y-r);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+
+  /* The treasure chest.
+     Closed and glowing while it still holds a question; tipped open and
+     drained of colour once this student has answered it, so one glance at
+     the map says which chests are still worth walking to.
+     The lid is drawn before the box so an open lid sits behind it, and it is
+     lifted and foreshortened rather than rotated, because a flat 2D rotate
+     makes a lid swing round like a propeller. */
   function paintChest(c,ch,solved,t){
     var x=Number(ch.x||0), y=Number(ch.y||0);
     if(!x||!y) return;
-    var bob=solved?0:Math.sin(t/420+x)*1.6;
+
+    var pulse=(Math.sin(t/520+x*0.07)+1)/2;          /* 0..1 breathing      */
+    var bob=solved?0:(-1.8+pulse*3.6)*0.5;
+    var open=solved?1:0;
+
+    var wood      = solved?'#a7b1bd':'#c07a3e';
+    var woodDark  = solved?'#7c8898':'#8d5526';
+    var woodLight = solved?'#ccd4de':'#dba063';
+    var gold      = solved?'#e8edf2':'#f7c948';
+    var goldDark  = solved?'#b2bcc7':'#c8921c';
+    var inner     = solved?'#4e5a67':'#5b3214';
+    var INK='#1e2a38';
+
     c.save();
     c.translate(x,y+bob);
-    /* ground shadow */
-    c.fillStyle='rgba(30,42,56,'+(solved?0.14:0.24)+')';
-    c.beginPath(); c.ellipse(0,15,16,5,0,0,Math.PI*2); c.fill();
-    if(solved) c.globalAlpha=0.5;
-    /* body */
-    c.fillStyle=solved?'#9aa7b6':'#b06a2c';
-    roundRect(c,-16,-6,32,20,4); c.fill();
-    c.fillStyle=solved?'#c3ccd7':'#d79a4e';
-    roundRect(c,-13,-3,26,14,3); c.fill();
-    /* lid */
-    c.fillStyle=solved?'#7f8d9d':'#8d5526';
-    roundRect(c,-17,-17,34,13,5); c.fill();
-    c.fillStyle=solved?'#dde3ea':'#f0bd6a';
-    roundRect(c,-13,-14,26,6,3); c.fill();
-    /* iron band + lock */
-    c.fillStyle=solved?'#5f6c7c':'#6b3d18';
-    c.fillRect(-2.6,-17,5.2,31);
-    c.fillStyle=solved?'#eef2f6':'#ffe9a8';
-    c.beginPath(); c.arc(0,3,4.4,0,Math.PI*2); c.fill();
-    /* ink outline */
-    c.lineJoin='round'; c.strokeStyle='#1e2a38'; c.lineWidth=2.6;
-    roundRect(c,-16,-6,32,20,4); c.stroke();
-    roundRect(c,-17,-17,34,13,5); c.stroke();
-    c.beginPath(); c.arc(0,3,4.4,0,Math.PI*2); c.stroke();
-    /* number, or a tick once this student has solved it */
-    c.fillStyle='#1e2a38';
-    c.font='900 11px ' + FONT;
-    c.textAlign='center'; c.textBaseline='middle';
+    c.lineJoin='round';
+
+    /* ground shadow stays put while the chest breathes */
+    c.fillStyle='rgba(30,42,56,'+(solved?0.16:0.26)+')';
+    c.beginPath(); c.ellipse(0,16-bob,17,5.2,0,0,Math.PI*2); c.fill();
+
+    /* a warm halo makes an unopened chest findable on a busy map */
+    if(!solved){
+      var halo=c.createRadialGradient(0,4,2,0,4,30);
+      halo.addColorStop(0,'rgba(255,214,110,'+(0.34+pulse*0.22)+')');
+      halo.addColorStop(1,'rgba(255,214,110,0)');
+      c.fillStyle=halo;
+      c.beginPath(); c.arc(0,4,30,0,Math.PI*2); c.fill();
+    }
+    if(solved) c.globalAlpha=0.78;
+
+    /* ---- lid (behind the box once it is open) -------------------------- */
+    c.save();
+    c.translate(0,-1-open*4.5);
+    c.scale(1,1-open*0.52);
+    c.fillStyle=woodLight;
+    roundRect(c,-16,-12,32,13,6); c.fill();
+    c.fillStyle=wood;                                  /* lower half        */
+    roundRect(c,-16,-5,32,6,3); c.fill();
+    c.fillStyle=gold;                                  /* straps            */
+    c.fillRect(-10.5,-12,4,13);
+    c.fillRect(6.5,-12,4,13);
+    c.fillStyle=goldDark;                              /* front rim         */
+    roundRect(c,-16,-3.6,32,3.6,2); c.fill();
+    c.strokeStyle=INK; c.lineWidth=2.6;
+    roundRect(c,-16,-12,32,13,6); c.stroke();
+    c.restore();
+
+    /* ---- the box ------------------------------------------------------- */
+    c.fillStyle=wood;
+    roundRect(c,-15,-1,30,17,5); c.fill();
+    c.fillStyle=woodDark;                              /* bottom band       */
+    roundRect(c,-15,8,30,8,5); c.fill();
+    if(!open){
+      c.fillStyle=woodLight;                           /* front highlight   */
+      roundRect(c,-12.5,1,25,4.5,2.2); c.fill();
+    }
+    c.fillStyle=gold;                                  /* straps            */
+    c.fillRect(-10.5,open?6:-1,4,open?10:17);
+    c.fillRect(6.5,open?6:-1,4,open?10:17);
+    c.fillStyle=goldDark;
+    c.fillRect(-10.5,12,4,4);
+    c.fillRect(6.5,12,4,4);
+    c.strokeStyle=INK; c.lineWidth=2.6;
+    roundRect(c,-15,-1,30,17,5); c.stroke();
+
+    /* the opening: a dark well sunk into the top of an emptied chest */
+    if(open){
+      c.fillStyle=inner;
+      roundRect(c,-12,-0.5,24,6.5,3); c.fill();
+      c.strokeStyle=INK; c.lineWidth=2.2;
+      roundRect(c,-12,-0.5,24,6.5,3); c.stroke();
+      c.fillStyle='rgba(255,255,255,.22)';
+      roundRect(c,-10,0.6,20,1.8,1); c.fill();
+    }
+
+    /* ---- clasp plate: the number, or a tick once it is done ------------ */
+    c.fillStyle=gold;
+    c.beginPath(); c.arc(0,open?10.4:7.5,open?5.2:6.4,0,Math.PI*2); c.fill();
+    c.strokeStyle=INK; c.lineWidth=2.4; c.stroke();
     if(solved){
-      c.strokeStyle='#1e2a38'; c.lineWidth=2.4; c.lineCap='round';
-      c.beginPath(); c.moveTo(-3.4,3); c.lineTo(-0.8,5.4); c.lineTo(3.6,0.6); c.stroke();
+      c.strokeStyle=INK; c.lineWidth=2.4; c.lineCap='round';
+      c.beginPath(); c.moveTo(-2.6,10.3); c.lineTo(-0.7,12.3); c.lineTo(2.8,8.2); c.stroke();
     }else{
-      c.fillText(String(ch.index||''),0,3.6);
-      /* a small sparkle so unopened chests catch the eye */
-      var s=(Math.sin(t/300+x)+1)/2;
-      c.globalAlpha=0.35+s*0.55;
-      c.fillStyle='#fff6c9';
-      c.beginPath(); c.arc(13,-19,2.2+s*1.1,0,Math.PI*2); c.fill();
-      c.globalAlpha=1;
+      c.fillStyle=INK;
+      c.font='900 10px '+FONT;
+      c.textAlign='center'; c.textBaseline='middle';
+      c.fillText(String(ch.index||''),0,8.1);
+    }
+
+    /* ---- twinkles above an unopened chest ------------------------------ */
+    if(!solved){
+      var ph=t/600+x*0.05;
+      sparkle(c,13,-16+Math.sin(ph)*1.6,3.4+Math.sin(ph)*1.1,0.55+Math.sin(ph)*0.35);
+      sparkle(c,-14,-10+Math.sin(ph+2.1)*1.6,2.6+Math.sin(ph+2.1)*0.8,0.45+Math.sin(ph+2.1)*0.35);
+      sparkle(c,2,-22+Math.sin(ph+4.0)*1.4,2.2+Math.sin(ph+4.0)*0.7,0.40+Math.sin(ph+4.0)*0.30);
     }
     c.restore();
   }
@@ -1487,7 +1567,7 @@ window.RemapWorld=(function(){
     if(mascot&&mascot.complete&&mascot.naturalWidth>0){
       c.drawImage(mascot,-size/2,-size/2,size,size);
     }else{
-      c.fillStyle=opts.bodyColor||'#60a5fa';
+      c.fillStyle=opts.bodyColor||'#3f8fe0';
       roundRect(c,-size/2,-size/2,size,size,8); c.fill();
       c.lineWidth=2.6; c.strokeStyle='#1e2a38'; c.stroke();
     }

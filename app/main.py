@@ -185,20 +185,23 @@ def find_blocked_profanity(value: Any) -> str | None:
 
 TEAM_ORDER = ['A', 'B', 'C', 'D', 'E']
 TEAM_COLORS = {
-    'A': '#3b82f6',  # 파랑
-    'B': '#ef4444',  # 빨강
-    'C': '#facc15',  # 노랑
-    'D': '#22c55e',  # 초록
-    'E': '#94a3b8',  # 회색
+    'A': '#3f8fe0',  # 파랑 - 하늘색 배경보다 한 단계 진해 맵에서 분리된다
+    'B': '#e8513f',  # 빨강 - 토마토 악센트 계열
+    'C': '#ffd341',  # 노랑 - 햇살 Primary 계열
+    'D': '#2f9e4f',  # 초록 - 잔디(#7cc44a)보다 어두워 바닥과 섞이지 않는다
+    'E': '#9aa6b4',  # 회색 - 살짝 따뜻한 회색
 }
 CHAR_COLORS = [
-    '#3b82f6', '#67e8f9', '#1e40af', '#1e3a8a', '#14b8a6', '#6ee7b7',
-    '#22c55e', '#bef264', '#fde047', '#f59e0b', '#f97316', '#fdba74',
-    '#fca5a5', '#ef4444', '#b91c1c', '#ec4899', '#c4b5fd', '#8b5cf6',
-    '#7c3aed', '#d946ef', '#8b5a2b', '#ffffff', '#111827'
+    # 파랑 계열                      청록 계열
+    '#3f8fe0', '#57c6ec', '#2b5fb8', '#27407e', '#1aa892', '#7fdcb4',
+    # 초록·라임                      노랑·주황 계열
+    '#2f9e4f', '#d6e85f', '#ffd341', '#efa21f', '#f4802f', '#f9b982',
+    # 빨강 계열                       분홍·보라 계열
+    '#f79a93', '#e8513f', '#ad2e22', '#ec6f9e', '#bda9e8', '#8a6ad0',
+    '#6a4aa8', '#cc5fcf', '#a2683a', '#fff6e4', '#333f52',
 ]
 
-def normalize_hex_color(value: str | None, default: str = '#60a5fa') -> str:
+def normalize_hex_color(value: str | None, default: str = '#3f8fe0') -> str:
     raw = str(value or '').strip().lstrip('#')
     if len(raw) == 3 and all(ch in '0123456789abcdefABCDEF' for ch in raw):
         raw = ''.join(ch * 2 for ch in raw)
@@ -2942,7 +2945,7 @@ __RM_WORLD__
 <script>
 const payload=__PAYLOAD__;
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
-function charUrl(c){return '/character/'+encodeURIComponent(String(c||'#60a5fa').replace('#',''))+'.svg';}
+function charUrl(c){return '/character/'+encodeURIComponent(String(c||'#3f8fe0').replace('#',''))+'.svg';}
 function ic(n){return '<svg class="ic" aria-hidden="true"><use href="#ic-'+n+'"/></svg>';}
 function medal(r){return r===1?ic('trophy'):r<=3?ic('medal'):ic('star');}
 function wdl(p){
@@ -3025,7 +3028,7 @@ __RM_WORLD__
     <div class='gateSub'><svg class="ic" aria-hidden="true"><use href="#ic-sparkle"/></svg>내가 만든 문제로 친구와 겨루는 교실 게임</div>
   </div>
   <div class='joinMascotStage'>
-    <img class='joinMascotLineup' src='/static/mascot_lineup.png' alt='ReMap 캐릭터 5종'>
+    <div class='mascotLineup joinMascotLineup' role='img' aria-label='ReMap 캐릭터 5종'><img src='/character/3f8fe0.svg' alt='' style='--i:0'><img src='/character/e8513f.svg' alt='' style='--i:1'><img src='/character/ffd341.svg' alt='' style='--i:2'><img src='/character/2f9e4f.svg' alt='' style='--i:3'><img src='/character/8a6ad0.svg' alt='' style='--i:4'></div>
   </div>
   <div class='card'>
     <div class='joinTicketHead'><svg class="ic" aria-hidden="true"><use href="#ic-signpost"/></svg><h1>방 입장</h1></div>
@@ -3145,13 +3148,13 @@ __RM_WORLD__
 <div id='endScreen'>
   <div class='card awardShell'>
     <div class='awardHeader'>
-      <div class='brandMascotWrap'><img class='brandMascot' id='headerMascotLeft' src='/character/60a5fa.svg' alt='ReMap 캐릭터'></div>
+      <div class='brandMascotWrap'><img class='brandMascot' id='headerMascotLeft' src='/character/3f8fe0.svg' alt='ReMap 캐릭터'></div>
       <div class='awardTitleBox'>
         <div class='awardKicker'><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg><span>FINAL CEREMONY</span></div>
         <h1 class='awardMainTitle rmInk sun'>최종 결과 시상식</h1>
         <div class='awardSubtitle'>오늘의 배틀 결과를 확인해요</div>
       </div>
-      <div class='brandMascotWrap'><img class='brandMascot' id='headerMascotRight' src='/character/60a5fa.svg' alt='ReMap 캐릭터'></div>
+      <div class='brandMascotWrap'><img class='brandMascot' id='headerMascotRight' src='/character/3f8fe0.svg' alt='ReMap 캐릭터'></div>
     </div>
     <div class='scoreRuleStrip' id='scoreRuleStrip'></div>
     <div id='finalTeamRanks'></div>
@@ -3169,7 +3172,7 @@ __RM_WORLD__
 <script>__RM_WORLD_JS__</script>
 <script>
 const CHAR_COLORS = __CHAR_COLORS__;
-const TEAM_COLORS = {'A':'#3b82f6','B':'#ef4444','C':'#facc15','D':'#22c55e','E':'#94a3b8'};
+const TEAM_COLORS = {'A':'#3f8fe0','B':'#e8513f','C':'#ffd341','D':'#2f9e4f','E':'#9aa6b4'};
 const state={socket:null,playerId:null,reconnectToken:null,roundId:0,myPlayer:null,players:[],rankings:[],teamRankings:[],battles:[],settings:null,gameStatus:'idle',remainingTime:0,logs:[],keys:{},questions:[],currentBattle:null,timerHandle:null,bgImage:null,selectedTeam:'A',selectedColor:CHAR_COLORS[0],roomCode:'',roomTitle:'',nickname:'',autoResultHide:null,roomInfo:null,pendingId:null,mapWalls:[],treasureChests:[],countdownActive:false,countdownTimer:null,renderPlayers:{},lastFrameTs:0,lastMoveSentAt:0,animationFrameId:null,gameLoopRunning:false,intentionalClose:false,reconnectAttempts:0,reconnectTimer:null,heartbeatTimer:null,pendingHeartbeatTimer:null,joining:false,awaitingRoundSubmission:false};
 const roomCodeInput=document.getElementById('roomCode'), nicknameInput=document.getElementById('nickname');
 const questionsList=document.getElementById('questionsList'), joinBtn=document.getElementById('joinBtn'), checkRoomBtn=document.getElementById('checkRoomBtn');
@@ -3460,7 +3463,7 @@ function drawScene(){
     playerOptions:function(p){
       const isMe=!!myId&&p.id===myId;
       const alreadyBattled=!isMe&&Array.isArray(p.battled_ids)&&p.battled_ids.includes(myId);
-      const bodyColor=alreadyBattled?'#94a3b8':(p.color||'#60a5fa');
+      const bodyColor=alreadyBattled?'#9aa6b4':(p.color||'#3f8fe0');
       return {isMe:isMe,alreadyBattled:alreadyBattled,bodyColor:bodyColor,
               mascot:getPlayerMascot(bodyColor),
               teamLabel:(teamMode&&p.team)?(' ['+p.team+']'):''};
@@ -3470,7 +3473,7 @@ function drawScene(){
 function renderHud(){const me=state.myPlayer;const teamMode=state.settings&&state.settings.game_mode==='team';const statusText=state.gameStatus==='running'?(me&&me.state==='battling'?'배틀 중':'이동 중'):state.gameStatus==='countdown'?'시작 준비':state.gameStatus==='finished'?'게임 종료':'준비 중';const rank=state.rankings.find(r=>r.player_id===state.playerId)?.rank||'-';topInfo.innerHTML=`<div class="statHero"><span class="mini">${escapeHtml(state.roomTitle||'ReMap')}</span><strong>${escapeHtml(me?me.nickname:'-')}</strong></div>${teamMode?`<div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg>팀</span><strong>${escapeHtml(me&&me.team?me.team+'팀':'-')}</strong></div>`:''}<div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg>점수</span><strong>${Number(me?me.score:0)}</strong></div><div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>현재 순위</span><strong>${escapeHtml(rank)}위</strong></div><div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-timer"/></svg>남은 시간</span><strong>${formatTime(state.remainingTime)}</strong></div><div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-bolt"/></svg>상태</span><strong>${escapeHtml(statusText)}</strong></div>`;rankingList.innerHTML=state.rankings.length?state.rankings.map(r=>`<div class="rankItem"><span>${Number(r.rank)||'-'}. ${escapeHtml(r.nickname)}${teamMode&&r.team?` <span class=\"mini\">(${escapeHtml(r.team)})</span>`:''}</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">대기 중</div>';teamRankingList.innerHTML=teamMode?(state.teamRankings.length?state.teamRankings.map(r=>`<div class="rankItem"><span>${Number(r.rank)||'-'}. ${escapeHtml(r.team)}팀</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">팀 정보 없음</div>'):'<div class="mini">개인전 모드</div>';battleList.innerHTML=state.battles.length?state.battles.map(b=>`<div class="battleItem"><span>${(b.players||[]).map(escapeHtml).join(' vs ')}</span><strong>${Number(b.progress||0)}/${Number(b.total||0)}</strong></div>`).join(''):'<div class="empty">진행 중인 배틀 없음</div>';logList.innerHTML=state.logs.length?state.logs.slice().reverse().map(l=>`<div class="logItem"><span>${escapeHtml(l.time)}</span><span>${escapeHtml(l.message)}</span></div>`).join(''):'<div class="empty">아직 배틀 기록이 없습니다.</div>';}
 function render(){drawScene();renderHud();}
 
-function hexToRgb(hex){const clean=(hex||'#60a5fa').replace('#','');const normalized=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;const n=parseInt(normalized,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}
+function hexToRgb(hex){const clean=(hex||'#3f8fe0').replace('#','');const normalized=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;const n=parseInt(normalized,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}
 function darkenColor(hex, factor=0.22){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.max(0,Math.floor(r*(1-factor)))},${Math.max(0,Math.floor(g*(1-factor)))},${Math.max(0,Math.floor(b*(1-factor)))})`;}
 function lightenColor(hex, factor=0.18){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.min(255,Math.floor(r+(255-r)*factor))},${Math.min(255,Math.floor(g+(255-g)*factor))},${Math.min(255,Math.floor(b+(255-b)*factor))})`;}
 function alphaColor(hex, alpha){const {r,g,b}=hexToRgb(hex);return `rgba(${r},${g},${b},${alpha})`;}
@@ -3481,9 +3484,9 @@ function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.moveTo(x+r,y);ctx.
 function gameLoop(ts=0){if(!state.gameLoopRunning){state.animationFrameId=null;return;}if(!state.lastFrameTs)state.lastFrameTs=ts;state.lastFrameTs=ts;if(gameScreen.style.display==='grid'){drawScene();}if(state.socket&&state.socket.readyState===1&&gameScreen.style.display==='grid'&&state.gameStatus!=='finished'&&state.gameStatus!=='countdown'){let dx=0,dy=0;if(state.keys['arrowleft']||state.keys['a']||state.keys['KeyA'])dx-=1;if(state.keys['arrowright']||state.keys['d']||state.keys['KeyD'])dx+=1;if(state.keys['arrowup']||state.keys['w']||state.keys['KeyW'])dy-=1;if(state.keys['arrowdown']||state.keys['s']||state.keys['KeyS'])dy+=1;if(state.touchDx||state.touchDy){dx=state.touchDx;dy=state.touchDy;}else{const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}}if(dx||dy){const now=performance.now?performance.now():Date.now();const moveInterval=1000/20;if(!state.lastMoveSentAt||now-state.lastMoveSentAt>=moveInterval){state.lastMoveSentAt=now;state.socket.send(JSON.stringify({type:'move',dx:Number(dx.toFixed(3)),dy:Number(dy.toFixed(3))}))}}else{state.lastMoveSentAt=0;}}state.animationFrameId=requestAnimationFrame(gameLoop)}
 window.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();if(k)state.keys[k]=true;if(e.code)state.keys[e.code]=true;});window.addEventListener('keyup',e=>{const k=(e.key||'').toLowerCase();if(k)state.keys[k]=false;if(e.code)state.keys[e.code]=false;});window.addEventListener('blur',()=>{state.keys={};});
 function setBattleProgress(index,total){const pct=total?Math.max(0,Math.min(100,((index-1)/total)*100)):0;if(battleProgressFill)battleProgressFill.style.width=pct+'%'}
-function showBattleIntro(msg){battleOverlay.style.display='flex';battleCard.className='intro';battleTitle.textContent='배틀 시작';battleMeta.textContent='잠시 후 문제가 나타납니다';battleTimer.textContent='VS';battleTimer.parentElement.classList.remove('hurry');setBattleProgress(1,1);battleQuestion.className='battleVsWrap';const myColor=(state.myPlayer&&state.myPlayer.color)||state.selectedColor||'#60a5fa';
+function showBattleIntro(msg){battleOverlay.style.display='flex';battleCard.className='intro';battleTitle.textContent='배틀 시작';battleMeta.textContent='잠시 후 문제가 나타납니다';battleTimer.textContent='VS';battleTimer.parentElement.classList.remove('hurry');setBattleProgress(1,1);battleQuestion.className='battleVsWrap';const myColor=(state.myPlayer&&state.myPlayer.color)||state.selectedColor||'#3f8fe0';
   const foe=(state.players||[]).find(p=>p.nickname===msg.opponent&&p.id!==state.playerId);
-  const foeColor=(foe&&foe.color)||'#ef4444';
+  const foeColor=(foe&&foe.color)||'#e8513f';
   const face=(c,n)=>`<div class="vsAvatar"><img src="${escapeHtml(buildCharacterSvgUrl(c))}" alt="${escapeHtml(n)} 캐릭터"></div>`;
   battleQuestion.innerHTML=`<div class="battleVsStage"><div class="vsSide me">${face(myColor,msg.me)}<div class="vsName">${escapeHtml(msg.me)}</div><div class="vsRole">나</div></div><div class="vsStamp">VS</div><div class="vsSide foe">${face(foeColor,msg.opponent)}<div class="vsName">${escapeHtml(msg.opponent)}</div><div class="vsRole">상대</div></div></div><div class="battleVsSub">상대가 만든 문제를 풀어 승부를 겨뤄요</div>`;battleChoices.innerHTML='';clearInterval(state.timerHandle);state.lastBattleIntroTs=Date.now();}
 function startBattleQuestion(msg){const waitAfterIntro=Math.max(0,850-(Date.now()-(state.lastBattleIntroTs||0)));const waitAfterFeedback=Math.max(0,620-(Date.now()-(state.lastFeedbackTs||0)));const delay=Math.max(waitAfterIntro,waitAfterFeedback);if(delay>0){setTimeout(()=>startBattleQuestion(msg),delay);return;}state.currentBattle={battleId:msg.battle_id,index:msg.index,total:msg.total,remaining:msg.time_limit,startTs:Date.now(),answered:false};battleOverlay.style.display='flex';battleCard.className='';battleQuestion.className='battleQuestionBox';battleTitle.textContent=`${msg.opponent} 와 퀴즈 배틀`;battleMeta.textContent=`${msg.index}/${msg.total} 문제`;setBattleProgress(msg.index,msg.total);battleQuestion.textContent=msg.question.text;battleChoices.innerHTML='';msg.question.choices.forEach((c,i)=>{const btn=document.createElement('button');btn.className='choice';btn.dataset.index=String(i);btn.innerHTML=`<span class="choiceNo">${i+1}</span><span class="choiceText"></span>`;btn.querySelector('.choiceText').textContent=c;btn.onclick=()=>submitAnswer(i);battleChoices.appendChild(btn)});updateBattleTimer();clearInterval(state.timerHandle);state.timerHandle=setInterval(()=>{if(!state.currentBattle)return;state.currentBattle.remaining-=1;updateBattleTimer();if(state.currentBattle.remaining<=0){clearInterval(state.timerHandle)}},1000)}
@@ -3495,14 +3498,14 @@ function showBattleResult(msg){clearTimeout(state.autoResultHide);resultOverlay.
 function showTreasureResult(msg){clearTimeout(state.autoResultHide);resultOverlay.style.display='flex';resultCard.className='resultCard '+(msg.correct?'win':'lose');resultTitle.textContent=msg.correct?'O 보물상자 획득 성공':'X 보물상자 획득 실패';const line=msg.correct?`+${Number(msg.points||0)}점 획득`:(msg.timed_out?'시간 초과':'정답: '+escapeHtml(msg.answer_text||''));resultText.innerHTML=`보물상자 ${Number(msg.chest_index)||''}<br><strong>${line}</strong><br>현재 점수: <strong>${Number(msg.score||0)}</strong>`;battleOverlay.style.display='none';battleEffect.style.display='none';battleEffect.className='';state.currentBattle=null;resultConfirmBtn.onclick=()=>{resultOverlay.style.display='none'};state.autoResultHide=setTimeout(()=>{resultOverlay.style.display='none'},2800)}
 function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]))}
 function ordinalMedal(rank){return rank===1?'<svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>':rank<=3?'<svg class="ic" aria-hidden="true"><use href="#ic-medal"/></svg>':'<svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg>'}
-function normalizeCharacterColor(color){const raw=String(color||'').trim();const cleaned=raw.replace(/[^0-9a-fA-F]/g,'');if(cleaned.length===3){return cleaned.split('').map(ch=>ch+ch).join('').toLowerCase();}if(cleaned.length>=6){return cleaned.slice(0,6).toLowerCase();}return '60a5fa';}
+function normalizeCharacterColor(color){const raw=String(color||'').trim();const cleaned=raw.replace(/[^0-9a-fA-F]/g,'');if(cleaned.length===3){return cleaned.split('').map(ch=>ch+ch).join('').toLowerCase();}if(cleaned.length>=6){return cleaned.slice(0,6).toLowerCase();}return '3f8fe0';}
 function buildCharacterSvgUrl(color){return `/character/${normalizeCharacterColor(color)}.svg`; }
 function applyPodiumMascotTint(winnerColor){
   document.querySelectorAll('#endScreen .podiumCharacterImg[data-color]').forEach(img=>{
-    img.src=buildCharacterSvgUrl(img.dataset.color||'#60a5fa');
+    img.src=buildCharacterSvgUrl(img.dataset.color||'#3f8fe0');
   });
   // 상단 헤더 마스코트를 1위 학생 색상으로 통일
-  const mascotColor=winnerColor||'#60a5fa';
+  const mascotColor=winnerColor||'#3f8fe0';
   const leftMascot=document.getElementById('headerMascotLeft');
   const rightMascot=document.getElementById('headerMascotRight');
   if(leftMascot) leftMascot.src=buildCharacterSvgUrl(mascotColor);
@@ -3511,7 +3514,7 @@ function applyPodiumMascotTint(winnerColor){
 function podiumSlot(player,rank){
   if(!player){return `<div class="podiumSpot rank${rank}"><div class="emptyPodium">${rank}위<br>참가자 없음</div></div>`}
   const team=`<div class="podiumMeta">${player.team?escapeHtml(player.team)+'팀 · ':''}정답 ${player.correct_count??0}개</div>${wdlChips(player)}`;
-  const bodyColor=player.color||'#60a5fa';
+  const bodyColor=player.color||'#3f8fe0';
   const darkColor=darkenColor(bodyColor,0.48);
   const lightColor=lightenColor(bodyColor,0.18);
   return `<div class="podiumSpot rank${rank}">
@@ -3558,7 +3561,7 @@ function showEndScreen(payload){
   const podiumHtml=rankings.length?`<h3 class="awardSectionTitle"><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>개인 시상대</h3><div class="podiumStage">${podiumSlot(byRank[2],2)}${podiumSlot(byRank[1],1)}${podiumSlot(byRank[3],3)}</div>`:`<h3 class="awardSectionTitle"><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>개인 시상대</h3><div class="emptyPodium">아직 결과가 없습니다.</div>`;
   const fullList=playerStats.map((p,idx)=>`<div class="rankItem"><span>${idx+1}. ${escapeHtml(p.nickname)}${p.team?` <span class="mini">(${escapeHtml(p.team)})</span>`:''}${wdlChips(p)}<br><span class="mini">정답 ${p.correct_count}/${p.answer_count} · 배틀 ${p.battles_played}회</span></span><strong>${Number(p.score||0)}점</strong></div>`).join('')||'<div class="empty">참가자 기록이 없습니다.</div>';
   document.getElementById('finalRanks').innerHTML=podiumHtml+`<h3 class="awardSectionTitle" style="margin-top:16px"><svg class="ic" aria-hidden="true"><use href="#ic-list"/></svg>전체 개인 순위</h3><div class="fullRankList">${fullList}</div>`;
-  const winnerColor=(byRank[1]&&byRank[1].color)||'#60a5fa';
+  const winnerColor=(byRank[1]&&byRank[1].color)||'#3f8fe0';
   applyPodiumMascotTint(winnerColor);
   document.getElementById('finalTeamRanks').innerHTML=winner?`<div class="teamAwardBanner"><div class="teamAwardIcon"><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg></div><div class="teamAwardText"><span class="mini">팀전 우승</span><strong>${escapeHtml(winner.team)}팀</strong><span>${Number(winner.score||0)}점으로 우승!</span></div></div>`:`<div class="teamAwardBanner"><div class="teamAwardIcon"><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg></div><div class="teamAwardText"><span class="mini">게임 모드</span><strong>개인전 결과</strong><span>개인 순위와 MVP를 확인해요.</span></div></div>`;
   const teamList=teamRanks.length?teamRanks.map(r=>`<div class="rankItem"><span>${r.rank}. ${escapeHtml(r.team)}팀</span><strong>${Number(r.score||0)}점</strong></div>`).join(''):'<div class="mini">팀전 순위 없음</div>';
@@ -3633,7 +3636,7 @@ __RM_WORLD__
     </div>
     <div class='createActions'><button id='createBtn'>방 생성</button><button id='clearBgPreBtn' type='button' class='ghost'>기본 배경 복원</button></div>
     <div class='teacherFooterRow'>
-      <img class='teacherMascotLineup' src='/static/mascot_lineup.png' alt='ReMap 캐릭터 5종'>
+      <div class='mascotLineup teacherMascotLineup' role='img' aria-label='ReMap 캐릭터 5종'><img src='/character/3f8fe0.svg' alt='' style='--i:0'><img src='/character/e8513f.svg' alt='' style='--i:1'><img src='/character/ffd341.svg' alt='' style='--i:2'><img src='/character/2f9e4f.svg' alt='' style='--i:3'><img src='/character/8a6ad0.svg' alt='' style='--i:4'></div>
       <div class='teacherFooterMeta'>
         <div class='teacherMusicPanel' aria-label='교사용 음악 모드'><button type='button' class='musicToggleBtn off'><svg class="ic" aria-hidden="true"><use href="#ic-sound-off"/></svg>음악모드 OFF</button><label class='musicVolumeLabel'>음량 <input type='range' class='musicVolume' min='0' max='100' value='35'></label><span class='musicHint'>교사 화면에서만 재생</span></div>
         <div class='teacherCredit'><div class='creditHeadline'>문제를 만드는 학생, 배움의 주체가 되다</div><div class='creditSubtitle'>- 학생 주도형 복습 소프트웨어 ReMap의 개발 및 적용 -</div><div class='creditScope'>연구 적용 대상: 고등학교 1·2학년<br>활용 가능 대상: 초·중·고 전 학년 · 활용 교과: 전 교과</div></div>
@@ -3826,7 +3829,7 @@ function renderRoster(participants){
     const id=String(p.id||p.nickname);
     ids.add(id);
     const fresh=!rosterSeen.has(id);
-    const color=p.color||'#94a3b8';
+    const color=p.color||'#9aa6b4';
     const cls=['rosterCard'];
     if(fresh)cls.push('justJoined');
     if(p.pending)cls.push('isPending');
@@ -3859,7 +3862,7 @@ function setStat(id,value){
 
 function buildCharacterSvgUrl(color){
   const raw=String(color||'').replace(/[^0-9a-fA-F]/g,'');
-  const hex=raw.length===3?raw.split('').map(c=>c+c).join(''):(raw.length>=6?raw.slice(0,6):'94a3b8');
+  const hex=raw.length===3?raw.split('').map(c=>c+c).join(''):(raw.length>=6?raw.slice(0,6):'9aa6b4');
   return '/character/'+hex.toLowerCase()+'.svg';
 }
 function statusText(s){return s==='countdown'?'시작 대기':s==='running'?'게임 진행 중':s==='finished'?'게임 종료':s==='lobby'?'대기 중':'준비 중'}
@@ -4248,14 +4251,14 @@ function renderMap(msg){
     players:msg.players||[],
     time:(performance.now?performance.now():Date.now()),
     playerOptions:function(p){
-      const bodyColor=p.color||'#60a5fa';
+      const bodyColor=p.color||'#3f8fe0';
       return {bodyColor:bodyColor,mascot:getPlayerMascot(bodyColor),
               teamLabel:(teamMode&&p.team)?(' ['+p.team+']'):''};
     }
   });
 }
-function hexToRgb(hex){const clean=(hex||'#60a5fa').replace('#','');const normalized=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;const n=parseInt(normalized,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}function darkenColor(hex,factor=0.22){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.max(0,Math.floor(r*(1-factor)))},${Math.max(0,Math.floor(g*(1-factor)))},${Math.max(0,Math.floor(b*(1-factor)))})`;}function lightenColor(hex,factor=0.18){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.min(255,Math.floor(r+(255-r)*factor))},${Math.min(255,Math.floor(g+(255-g)*factor))},${Math.min(255,Math.floor(b+(255-b)*factor))})`;}function alphaColor(hex,alpha){const {r,g,b}=hexToRgb(hex);return `rgba(${r},${g},${b},${alpha})`;}
-function normalizeCharacterColor(color){const raw=String(color||'').trim();const cleaned=raw.replace(/[^0-9a-fA-F]/g,'');if(cleaned.length===3){return cleaned.split('').map(ch=>ch+ch).join('').toLowerCase();}if(cleaned.length>=6){return cleaned.slice(0,6).toLowerCase();}return '60a5fa';}
+function hexToRgb(hex){const clean=(hex||'#3f8fe0').replace('#','');const normalized=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;const n=parseInt(normalized,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}function darkenColor(hex,factor=0.22){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.max(0,Math.floor(r*(1-factor)))},${Math.max(0,Math.floor(g*(1-factor)))},${Math.max(0,Math.floor(b*(1-factor)))})`;}function lightenColor(hex,factor=0.18){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.min(255,Math.floor(r+(255-r)*factor))},${Math.min(255,Math.floor(g+(255-g)*factor))},${Math.min(255,Math.floor(b+(255-b)*factor))})`;}function alphaColor(hex,alpha){const {r,g,b}=hexToRgb(hex);return `rgba(${r},${g},${b},${alpha})`;}
+function normalizeCharacterColor(color){const raw=String(color||'').trim();const cleaned=raw.replace(/[^0-9a-fA-F]/g,'');if(cleaned.length===3){return cleaned.split('').map(ch=>ch+ch).join('').toLowerCase();}if(cleaned.length>=6){return cleaned.slice(0,6).toLowerCase();}return '3f8fe0';}
 function buildCharacterSvgUrl(color){return `/character/${normalizeCharacterColor(color)}.svg`; }
 const playerMascotCache={};
 function getPlayerMascot(color){const key=normalizeCharacterColor(color);if(!playerMascotCache[key]){const img=new Image();img.onload=()=>{if(currentState)scheduleTeacherMapRender(currentState);};img.onerror=()=>{playerMascotCache[key]=null;};img.src=buildCharacterSvgUrl(key);playerMascotCache[key]=img;}return playerMascotCache[key];}
