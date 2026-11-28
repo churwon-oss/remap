@@ -41,7 +41,13 @@ from .gemini_transport import (
     GeminiCertificateError,
     open_verified_url,
 )
-
+from .ui_theme import ICON_SPRITE, WORLD_BACKDROP, icon, shared_css
+from .ui_screens import (
+    CEREMONY_CSS,
+    STUDENT_CSS,
+    TEACHER_CSS,
+    WORLD_CANVAS_JS,
+)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -52,7 +58,6 @@ async def lifespan(_: FastAPI):
         timer_task.cancel()
         with suppress(asyncio.CancelledError):
             await timer_task
-
 
 app = FastAPI(title='ReMap Core', version=APP_VERSION, lifespan=lifespan)
 
@@ -82,7 +87,6 @@ def get_lan_ip() -> str:
         pass
     return '127.0.0.1'
 
-
 REMAP_RENDER_ORIGIN = 'https://remap-oxrv.onrender.com'
 
 def get_network_base_url(request: Request) -> str:
@@ -97,7 +101,6 @@ def get_network_base_url(request: Request) -> str:
     if configured_origin.startswith('https://') and '.onrender.com' in configured_origin:
         return configured_origin
     return REMAP_RENDER_ORIGIN
-
 
 def normalize_room_code(value: str | None) -> str:
     allowed = string.ascii_uppercase + string.digits
@@ -140,7 +143,6 @@ PRESENCE_TIMEOUT_SECONDS = 65
 DISCONNECT_GRACE_SECONDS = 65
 PENDING_PRESENCE_TIMEOUT_SECONDS = 65
 
-
 def clean_text(value: Any, limit: int) -> str:
     text = str(value or '')
     text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', text)
@@ -149,14 +151,12 @@ def clean_text(value: Any, limit: int) -> str:
     text = text.replace('<', '').replace('>', '')
     return text.strip()[:limit]
 
-
 def clamp_int(value: Any, default: int, minimum: int, maximum: int) -> int:
     try:
         number = int(float(value))
     except (TypeError, ValueError, OverflowError):
         return default
     return max(minimum, min(maximum, number))
-
 
 def clamp_float(value: Any, default: float, minimum: float, maximum: float) -> float:
     try:
@@ -166,7 +166,6 @@ def clamp_float(value: Any, default: float, minimum: float, maximum: float) -> f
     if not math.isfinite(number):
         return default
     return max(minimum, min(maximum, number))
-
 
 BLOCKED_PROFANITY_TERMS = [
     '시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '병신', '븅신', '개새끼', '새끼', '지랄',
@@ -199,7 +198,6 @@ CHAR_COLORS = [
     '#7c3aed', '#d946ef', '#8b5a2b', '#ffffff', '#111827'
 ]
 
-
 def normalize_hex_color(value: str | None, default: str = '#60a5fa') -> str:
     raw = str(value or '').strip().lstrip('#')
     if len(raw) == 3 and all(ch in '0123456789abcdefABCDEF' for ch in raw):
@@ -208,11 +206,9 @@ def normalize_hex_color(value: str | None, default: str = '#60a5fa') -> str:
         return default
     return '#' + raw.lower()
 
-
 def hex_to_rgb_tuple(value: str) -> tuple[int, int, int]:
     normalized = normalize_hex_color(value)
     return tuple(int(normalized[i:i+2], 16) for i in (1, 3, 5))
-
 
 def blend_colors(value: str, target: str, amount: float) -> str:
     amount = max(0.0, min(1.0, amount))
@@ -223,14 +219,11 @@ def blend_colors(value: str, target: str, amount: float) -> str:
     rb = round(sb + (tb - sb) * amount)
     return f'#{rr:02x}{rg:02x}{rb:02x}'
 
-
 def lighten_hex(value: str, amount: float) -> str:
     return blend_colors(value, '#ffffff', amount)
 
-
 def darken_hex(value: str, amount: float) -> str:
     return blend_colors(value, '#000000', amount)
-
 
 def build_character_svg(color_value: str | None) -> str:
     """Return the uploaded mascot SVG recolored to the requested player color."""
@@ -259,13 +252,11 @@ def build_character_svg(color_value: str | None) -> str:
         svg = re.sub(src, dst, svg, flags=re.IGNORECASE)
     return svg
 
-
 @dataclass
 class Question:
     text: str
     choices: list[str]
     answer: int
-
 
 @dataclass
 class Player:
@@ -279,6 +270,9 @@ class Player:
     score: int = 0
     state: str = 'moving'
     battles_played: int = 0
+    wins: int = 0
+    draws: int = 0
+    losses: int = 0
     correct_count: int = 0
     answer_count: int = 0
     treasure_score: int = 0
@@ -295,14 +289,12 @@ class Player:
     treasure_results: dict[str, bool] = field(default_factory=dict)
     current_treasure_id: str = ''
 
-
 @dataclass
 class PendingParticipant:
     id: str
     nickname: str
     created_at: float = field(default_factory=time.time)
     last_seen_at: float = field(default_factory=time.time)
-
 
 @dataclass
 class BattleSide:
@@ -311,7 +303,6 @@ class BattleSide:
     current_index: int = 0
     answers: list[dict[str, Any]] = field(default_factory=list)
     finished: bool = False
-
 
 @dataclass
 class Battle:
@@ -322,7 +313,6 @@ class Battle:
     side_a: BattleSide
     side_b: BattleSide
     status: str = 'active'
-
 
 def make_room_state() -> dict[str, Any]:
     return {
@@ -360,11 +350,9 @@ def make_room_state() -> dict[str, Any]:
         'final_results': None,
     }
 
-
 rooms: dict[str, dict[str, Any]] = {}
 default_state: dict[str, Any] = make_room_state()
 current_room_code: contextvars.ContextVar[str] = contextvars.ContextVar('current_room_code', default='')
-
 
 def get_room_state(code: str | None, create: bool = False) -> dict[str, Any] | None:
     room_code = normalize_room_code(code)
@@ -376,7 +364,6 @@ def get_room_state(code: str | None, create: bool = False) -> dict[str, Any] | N
         rooms[room_code] = room
     return rooms.get(room_code)
 
-
 def bind_room(code: str | None, create: bool = False):
     room_code = normalize_room_code(code)
     if not room_code:
@@ -385,7 +372,6 @@ def bind_room(code: str | None, create: bool = False):
         return None
     return current_room_code.set(room_code)
 
-
 def unbind_room(token) -> None:
     if token is not None:
         try:
@@ -393,13 +379,11 @@ def unbind_room(token) -> None:
         except Exception:
             pass
 
-
 def current_room_state() -> dict[str, Any]:
     code = current_room_code.get('')
     if code and code in rooms:
         return rooms[code]
     return default_state
-
 
 class StateProxy:
     def _target(self) -> dict[str, Any]:
@@ -426,25 +410,20 @@ class StateProxy:
     def items(self):
         return self._target().items()
 
-
 state = StateProxy()
-
 
 def log(message: str, kind: str = 'system') -> None:
     now = time.strftime('%H:%M:%S')
     state['logs'].append({'time': now, 'message': message, 'kind': kind})
     state['logs'] = state['logs'][-200:]
 
-
 def student_logs(limit: int = 30) -> list[dict[str, Any]]:
     return [row for row in state['logs'] if row.get('kind') == 'battle'][-limit:]
-
 
 def allowed_teams() -> list[str]:
     if state['settings'].get('game_mode') != 'team':
         return []
     return TEAM_ORDER[: max(2, min(5, int(state['settings']['team_count'])))]
-
 
 def new_room_code() -> str:
     alphabet = string.ascii_uppercase + string.digits
@@ -453,7 +432,6 @@ def new_room_code() -> str:
         if code not in rooms:
             return code
     return ''.join(random.choice(alphabet) for _ in range(6))[:4]
-
 
 def reset_runtime(keep_room: bool = True) -> None:
     preserved = {}
@@ -491,18 +469,15 @@ def reset_runtime(keep_room: bool = True) -> None:
     state['final_results'] = None
     state['logs'] = []
 
-
 def remaining_time() -> int:
     if state['game_status'] != 'running' or not state['game_end_at']:
         return max(0, int(state['settings']['total_game_time']))
     return max(0, int(state['game_end_at'] - time.time()))
 
-
 def countdown_remaining() -> int:
     if state['game_status'] != 'countdown' or not state['countdown_end_at']:
         return 0
     return max(0, int(math.ceil(state['countdown_end_at'] - time.time())))
-
 
 def team_rankings(*, use_snapshot: bool = True) -> list[dict[str, Any]]:
     # 게임 종료 후에는 학생이 나가도 시상식 결과가 흔들리지 않도록
@@ -519,7 +494,6 @@ def team_rankings(*, use_snapshot: bool = True) -> list[dict[str, Any]]:
     for i, row in enumerate(rows, 1):
         row['rank'] = i
     return rows
-
 
 def rankings(*, use_snapshot: bool = True) -> list[dict[str, Any]]:
     # 게임 종료 후에는 현재 접속 중인 플레이어 목록이 아니라
@@ -544,12 +518,14 @@ def rankings(*, use_snapshot: bool = True) -> list[dict[str, Any]]:
             'correct_count': p.correct_count,
             'answer_count': p.answer_count,
             'battles_played': p.battles_played,
+            'wins': p.wins,
+            'draws': p.draws,
+            'losses': p.losses,
             'treasure_score': p.treasure_score,
             'treasure_correct_count': p.treasure_correct_count,
             'treasure_answer_count': p.treasure_answer_count,
         })
     return out
-
 
 def get_public_player(player: Player) -> dict[str, Any]:
     battled_ids: list[str] = []
@@ -581,7 +557,6 @@ def get_public_player(player: Player) -> dict[str, Any]:
         'connected': bool(player.ws),
     }
 
-
 def battle_progress_payload() -> list[dict[str, Any]]:
     rows = []
     for b in state['battles'].values():
@@ -599,13 +574,10 @@ def battle_progress_payload() -> list[dict[str, Any]]:
         })
     return rows
 
-
 _ws_send_locks: dict[int, asyncio.Lock] = {}
-
 
 def release_ws_resources(ws: WebSocket) -> None:
     _ws_send_locks.pop(id(ws), None)
-
 
 async def safe_send(ws: WebSocket, payload: dict[str, Any]) -> bool:
     """Serialize writes per socket so state and event messages never overlap."""
@@ -616,7 +588,6 @@ async def safe_send(ws: WebSocket, payload: dict[str, Any]) -> bool:
         return True
     except Exception:
         return False
-
 
 def room_payload() -> dict[str, Any]:
     return {
@@ -629,7 +600,6 @@ def room_payload() -> dict[str, Any]:
         'map_type': state['settings'].get('map_type', 'open'),
         'map_label': map_label(),
     }
-
 
 def student_state_payload() -> dict[str, Any]:
     """State required by player screens, excluding teacher-only monitoring data."""
@@ -651,7 +621,6 @@ def student_state_payload() -> dict[str, Any]:
         'student_logs': student_logs(30),
     }
 
-
 def full_payload(base_payload: dict[str, Any] | None = None) -> dict[str, Any]:
     """Complete teacher/admin state, optionally reusing the player payload."""
     payload = dict(base_payload) if base_payload is not None else student_state_payload()
@@ -665,7 +634,6 @@ def full_payload(base_payload: dict[str, Any] | None = None) -> dict[str, Any]:
         'ai_review_meta': state.get('ai_review_meta', {}),
     })
     return payload
-
 
 def position_payload(player_ids: set[str] | None = None) -> dict[str, Any]:
     selected_ids = player_ids if player_ids is not None else set(state['players'])
@@ -686,7 +654,6 @@ def position_payload(player_ids: set[str] | None = None) -> dict[str, Any]:
         ],
         'remaining_time': remaining_time(),
     }
-
 
 def cancel_active_sessions_for_player(player_id: str) -> list[str]:
     """Cancel only unfinished interactions so a reconnect never freezes classmates."""
@@ -713,7 +680,6 @@ def cancel_active_sessions_for_player(player_id: str) -> list[str]:
         player.state = 'moving'
     return opponent_ids
 
-
 def remove_player_record(player_id: str, reason: str = '') -> Player | None:
     """Remove one participant without leaving broken battle references behind."""
     player = state['players'].get(player_id)
@@ -727,7 +693,6 @@ def remove_player_record(player_id: str, reason: str = '') -> Player | None:
     if removed and reason:
         log(f'{removed.nickname} {reason}')
     return removed
-
 
 async def mark_player_disconnected(player_id: str, ws: WebSocket, reason: str, now: float | None = None) -> bool:
     """Hide a disconnected student from live counts while keeping a short resume record."""
@@ -746,7 +711,6 @@ async def mark_player_disconnected(player_id: str, ws: WebSocket, reason: str, n
     log(f'{player.nickname} {reason}')
     return True
 
-
 def cleanup_stale_pending_participants(now: float | None = None) -> bool:
     current = float(now or time.time())
     stale_ids = [
@@ -759,7 +723,6 @@ def cleanup_stale_pending_participants(now: float | None = None) -> bool:
         if pending:
             log(f'{pending.nickname} 문제 입력 화면 연결 종료 - 미제출자에서 제외')
     return bool(stale_ids)
-
 
 def cleanup_stale_disconnected_players(now: float | None = None) -> bool:
     current = float(now or time.time())
@@ -774,11 +737,9 @@ def cleanup_stale_disconnected_players(now: float | None = None) -> bool:
         remove_player_record(player_id, '재접속 시간 초과 - 퇴장 처리')
     return bool(stale_ids)
 
-
 def cleanup_local_presence_records(now: float | None = None) -> bool:
     current = float(now or time.time())
     return cleanup_stale_pending_participants(current) | cleanup_stale_disconnected_players(current)
-
 
 async def sweep_player_presence(now: float | None = None) -> bool:
     """Expire zombie sockets that no longer send browser heartbeats."""
@@ -803,7 +764,6 @@ async def sweep_player_presence(now: float | None = None) -> bool:
             pass
     return cleanup_local_presence_records(current) | changed
 
-
 async def broadcast_state() -> None:
     cleanup_local_presence_records()
     state['state_revision'] = int(state.get('state_revision') or 0) + 1
@@ -813,7 +773,6 @@ async def broadcast_state() -> None:
     sends.extend(safe_send(ws, teacher_payload) for ws in list(state['teacher_clients']))
     if sends:
         await asyncio.gather(*sends, return_exceptions=True)
-
 
 async def broadcast_positions(changed_player_id: str, now: float | None = None) -> None:
     """Broadcast compact coordinate deltas at separate player/teacher rates."""
@@ -839,19 +798,16 @@ async def broadcast_positions(changed_player_id: str, now: float | None = None) 
     if sends:
         await asyncio.gather(*sends, return_exceptions=True)
 
-
 async def send_to_player(player_id: str, payload: dict[str, Any]) -> None:
     p = state['players'].get(player_id)
     if p and p.ws:
         await safe_send(p.ws, payload)
-
 
 def map_label() -> str:
     base = '미로형 맵' if state['settings'].get('map_type') == 'maze' else '오픈 스퀘어'
     if state['settings'].get('treasure_enabled'):
         return base + ' + 보물상자'
     return base
-
 
 def get_map_walls() -> list[dict[str, float]]:
     if state['settings'].get('map_type') != 'maze':
@@ -878,7 +834,6 @@ def get_map_walls() -> list[dict[str, float]]:
             walls.append({'x': round(x, 2), 'y': round(y, 2), 'w': float(block), 'h': float(block)})
     return walls
 
-
 def collides_with_walls(x: float, y: float, size: float = 14) -> bool:
     if state['settings'].get('map_type') != 'maze':
         return False
@@ -890,7 +845,6 @@ def collides_with_walls(x: float, y: float, size: float = 14) -> bool:
         if right > wall['x'] and left < wall['x'] + wall['w'] and bottom > wall['y'] and top < wall['y'] + wall['h']:
             return True
     return False
-
 
 def normalize_treasure_questions(raw_items: Any) -> list[dict[str, Any]]:
     if not isinstance(raw_items, list):
@@ -915,13 +869,11 @@ def normalize_treasure_questions(raw_items: Any) -> list[dict[str, Any]]:
             })
     return questions
 
-
 def point_near_treasure(x: float, y: float, min_distance: float = 54) -> bool:
     for chest in state.get('treasure_chests', []):
         if math.dist((x, y), (float(chest.get('x', 0)), float(chest.get('y', 0)))) < min_distance:
             return True
     return False
-
 
 def generate_treasure_chests() -> None:
     state['treasure_chests'] = []
@@ -952,20 +904,16 @@ def generate_treasure_chests() -> None:
             chests.append({'id': question['id'], 'index': idx, 'x': float(x), 'y': float(y), 'score': int(question.get('score', 5))})
     state['treasure_chests'] = chests
 
-
 def player_has_submitted(player: Player) -> bool:
     required = max(1, int(state['settings'].get('question_count') or 1))
     return len(getattr(player, 'questions', [])) == required
-
 
 def pending_is_active(pending: PendingParticipant, now: float | None = None) -> bool:
     current = float(now or time.time())
     return current - float(getattr(pending, 'last_seen_at', pending.created_at) or pending.created_at) <= PENDING_PRESENCE_TIMEOUT_SECONDS
 
-
 def connected_players() -> list[Player]:
     return [p for p in state['players'].values() if p.ws is not None]
-
 
 def treasure_summary_payload() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
@@ -988,13 +936,13 @@ def treasure_summary_payload() -> list[dict[str, Any]]:
         })
     return out
 
-
 def participants_payload() -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     now = time.time()
     for pending in state['pending_participants'].values():
         if pending_is_active(pending, now):
-            rows.append({'id': pending.id, 'nickname': pending.nickname, 'team': '', 'submitted': False, 'connected': True})
+            rows.append({'id': pending.id, 'nickname': pending.nickname, 'team': '', 'submitted': False,
+                         'connected': True, 'color': '', 'pending': True})
     for p in state['players'].values():
         if p.ws is None:
             continue
@@ -1004,10 +952,11 @@ def participants_payload() -> list[dict[str, Any]]:
             'team': p.team,
             'submitted': player_has_submitted(p),
             'connected': True,
+            'color': p.color,
+            'pending': False,
         })
     rows.sort(key=lambda x: (not x['submitted'], x['nickname'].lower()))
     return rows
-
 
 def team_counts_payload() -> list[dict[str, Any]]:
     if state['settings'].get('game_mode') != 'team':
@@ -1018,13 +967,11 @@ def team_counts_payload() -> list[dict[str, Any]]:
         rows.append({'team': team, 'count': count})
     return rows
 
-
 def unsubmitted_count() -> int:
     now = time.time()
     pending_count = sum(1 for p in state['pending_participants'].values() if pending_is_active(p, now))
     player_count = sum(1 for p in state['players'].values() if p.ws is not None and not player_has_submitted(p))
     return pending_count + player_count
-
 
 def random_spawn() -> tuple[float, float]:
     w = int(state['settings']['map_width'])
@@ -1039,7 +986,6 @@ def random_spawn() -> tuple[float, float]:
         if all(math.dist((x, y), (p.x, p.y)) > 70 for p in state['players'].values()):
             return x, y
     return 60, 60
-
 
 def can_battle(a: Player, b: Player) -> bool:
     if not a.ws or not b.ws:
@@ -1058,7 +1004,6 @@ def can_battle(a: Player, b: Player) -> bool:
         return False
     return True
 
-
 def possible_battle_pairs() -> set[tuple[str, str]]:
     players = [p for p in state['players'].values() if p.questions and p.ws]
     pairs: set[tuple[str, str]] = set()
@@ -1070,10 +1015,8 @@ def possible_battle_pairs() -> set[tuple[str, str]]:
             pairs.add(tuple(sorted([a.id, b.id])))
     return pairs
 
-
 def has_active_battles() -> bool:
     return any(b.status == 'active' for b in state['battles'].values())
-
 
 async def maybe_auto_end_all_battles_complete() -> None:
     if state['game_status'] != 'running':
@@ -1096,7 +1039,6 @@ async def maybe_auto_end_all_battles_complete() -> None:
     log('모든 가능한 배틀/보물상자 완료 - 자동 종료')
     await end_game('all_tasks_complete')
 
-
 async def auto_end_after_results_delay() -> None:
     # Let the last battle result briefly show before moving everyone to the ceremony.
     await asyncio.sleep(2.8)
@@ -1107,7 +1049,6 @@ def pick_questions_no_repeat(source: list[Question], count: int) -> list[Questio
         return []
     return random.sample(source, min(count, len(source)))
 
-
 async def try_collisions_for(player: Player) -> None:
     if player.state == 'battling':
         return
@@ -1117,7 +1058,6 @@ async def try_collisions_for(player: Player) -> None:
         if math.dist((player.x, player.y), (other.x, other.y)) <= 28:
             await start_battle(player, other)
             return
-
 
 async def start_battle(a: Player, b: Player) -> None:
     count = int(state['settings']['question_count'])
@@ -1145,7 +1085,6 @@ async def start_battle(a: Player, b: Player) -> None:
     await send_battle_question(battle, b.id)
     await broadcast_state()
 
-
 async def send_battle_question(battle: Battle, player_id: str) -> None:
     side = battle.side_a if battle.side_a.player_id == player_id else battle.side_b
     if side.current_index >= len(side.questions):
@@ -1166,7 +1105,6 @@ async def send_battle_question(battle: Battle, player_id: str) -> None:
     })
     asyncio.create_task(question_timeout(battle.id, player_id, side.current_index))
 
-
 async def question_timeout(battle_id: str, player_id: str, expected_index: int) -> None:
     await asyncio.sleep(int(state['settings']['question_time_limit']))
     battle = state['battles'].get(battle_id)
@@ -1184,20 +1122,17 @@ async def question_timeout(battle_id: str, player_id: str, expected_index: int) 
     await send_battle_question(battle, player_id)
     await broadcast_state()
 
-
 def get_treasure_question(chest_id: str) -> dict[str, Any] | None:
     for q in state.get('treasure_questions', []):
         if q.get('id') == chest_id:
             return q
     return None
 
-
 def get_treasure_chest(chest_id: str) -> dict[str, Any] | None:
     for chest in state.get('treasure_chests', []):
         if chest.get('id') == chest_id:
             return chest
     return None
-
 
 async def try_treasure_for(player: Player) -> None:
     if not state['settings'].get('treasure_enabled') or player.state == 'battling' or state['game_status'] != 'running':
@@ -1209,7 +1144,6 @@ async def try_treasure_for(player: Player) -> None:
         if math.dist((player.x, player.y), (float(chest.get('x', 0)), float(chest.get('y', 0)))) <= 34:
             await start_treasure_question(player, chest_id)
             return
-
 
 async def start_treasure_question(player: Player, chest_id: str) -> None:
     question = get_treasure_question(chest_id)
@@ -1230,14 +1164,12 @@ async def start_treasure_question(player: Player, chest_id: str) -> None:
     await broadcast_state()
     asyncio.create_task(treasure_timeout(player.id, chest_id))
 
-
 async def treasure_timeout(player_id: str, chest_id: str) -> None:
     await asyncio.sleep(int(state['settings']['question_time_limit']))
     player = state['players'].get(player_id)
     if not player or player.state != 'battling' or player.current_treasure_id != chest_id:
         return
     await finish_treasure_question(player, chest_id, None, timed_out=True, time_used=int(state['settings']['question_time_limit']))
-
 
 async def finish_treasure_question(player: Player, chest_id: str, selected: int | None, timed_out: bool = False, time_used: float = 0.0) -> None:
     question = get_treasure_question(chest_id)
@@ -1276,7 +1208,6 @@ async def finish_treasure_question(player: Player, chest_id: str, selected: int 
     await broadcast_state()
     await maybe_auto_end_all_battles_complete()
 
-
 async def maybe_finish_battle(battle: Battle) -> None:
     if not (battle.side_a.finished and battle.side_b.finished) or battle.status != 'active':
         return
@@ -1294,6 +1225,8 @@ async def maybe_finish_battle(battle: Battle) -> None:
         if team_mode:
             state['team_scores'][a.team] += int(state['settings']['score_win'])
             state['team_scores'][b.team] += int(state['settings']['score_lose'])
+        a.wins += 1
+        b.losses += 1
         a_result, b_result = 'win', 'lose'
         result_text = f'{a.nickname} 승리 / {b.nickname} 패배'
     elif b_correct > a_correct:
@@ -1302,6 +1235,8 @@ async def maybe_finish_battle(battle: Battle) -> None:
         if team_mode:
             state['team_scores'][a.team] += int(state['settings']['score_lose'])
             state['team_scores'][b.team] += int(state['settings']['score_win'])
+        a.losses += 1
+        b.wins += 1
         a_result, b_result = 'lose', 'win'
         result_text = f'{b.nickname} 승리 / {a.nickname} 패배'
     else:
@@ -1310,6 +1245,8 @@ async def maybe_finish_battle(battle: Battle) -> None:
         if team_mode:
             state['team_scores'][a.team] += int(state['settings']['score_draw'])
             state['team_scores'][b.team] += int(state['settings']['score_draw'])
+        a.draws += 1
+        b.draws += 1
         a_result = b_result = 'draw'
         result_text = f'{a.nickname} / {b.nickname} 무승부'
     a.state = 'moving'
@@ -1319,7 +1256,6 @@ async def maybe_finish_battle(battle: Battle) -> None:
     await send_to_player(b.id, {'type': 'battle_result', 'result': b_result, 'opponent': a.nickname, 'my_correct': b_correct, 'opponent_correct': a_correct, 'my_score': b.score})
     await broadcast_state()
     asyncio.create_task(auto_end_after_results_delay())
-
 
 def build_game_end_payload() -> dict[str, Any]:
     # A previous round's frozen results may still exist when the teacher starts
@@ -1344,6 +1280,9 @@ def build_game_end_payload() -> dict[str, Any]:
                 'correct_count': p.correct_count,
                 'answer_count': p.answer_count,
                 'battles_played': p.battles_played,
+                'wins': p.wins,
+                'draws': p.draws,
+                'losses': p.losses,
                 'treasure_score': p.treasure_score,
                 'treasure_correct_count': p.treasure_correct_count,
                 'treasure_answer_count': p.treasure_answer_count,
@@ -1353,8 +1292,12 @@ def build_game_end_payload() -> dict[str, Any]:
         'best_correct': ({'nickname': best_correct_player.nickname, 'correct_count': best_correct_player.correct_count} if best_correct_player else None),
         'most_battles': ({'nickname': most_battles_player.nickname, 'battles_played': most_battles_player.battles_played} if most_battles_player else None),
         'winner_team': (ranked_teams[0] if ranked_teams else None),
+        'score_rule': {
+            'win': int(state['settings'].get('score_win', DEFAULTS['score_win'])),
+            'draw': int(state['settings'].get('score_draw', DEFAULTS['score_draw'])),
+            'lose': int(state['settings'].get('score_lose', DEFAULTS['score_lose'])),
+        },
     }
-
 
 async def end_game(triggered_by: str = 'system') -> None:
     if state['game_status'] == 'finished':
@@ -1375,7 +1318,6 @@ async def end_game(triggered_by: str = 'system') -> None:
     for ws in list(state['teacher_clients']):
         await safe_send(ws, payload)
     await broadcast_state()
-
 
 async def game_timer_loop() -> None:
     while True:
@@ -1413,7 +1355,6 @@ async def game_timer_loop() -> None:
             finally:
                 unbind_room(token)
 
-
 @app.get('/api/access_info')
 async def access_info(request: Request, code: str = '') -> JSONResponse:
     room_code = normalize_room_code(code)
@@ -1427,10 +1368,8 @@ async def access_info(request: Request, code: str = '') -> JSONResponse:
         'room_code': room_code,
     })
 
-
 def _request_client_host(request: Request) -> str:
     return str(request.client.host if request.client else '')
-
 
 def _system_diagnostics(room_code: str = '') -> dict[str, Any]:
     base = runtime_settings.diagnostics_base()
@@ -1461,7 +1400,6 @@ def _system_diagnostics(room_code: str = '') -> dict[str, Any]:
     })
     return base
 
-
 @app.get('/api/system/status')
 async def system_status(request: Request, room: str = '') -> JSONResponse:
     room_code = normalize_room_code(room)
@@ -1473,7 +1411,6 @@ async def system_status(request: Request, room: str = '') -> JSONResponse:
         payload['ip_candidates'] = []
     return JSONResponse({'ok': True, **payload})
 
-
 @app.get('/api/system/ai_settings')
 async def get_ai_settings(request: Request) -> JSONResponse:
     allowed = local_settings_allowed(_request_client_host(request))
@@ -1484,7 +1421,6 @@ async def get_ai_settings(request: Request) -> JSONResponse:
         'ai': runtime_settings.ai_status(),
         'message': '' if allowed else 'Windows/설계자 로컬 화면에서는 API 키를 직접 입력할 수 있고, Render에서는 환경변수 GEMINI_API_KEY를 사용합니다.',
     })
-
 
 @app.post('/api/system/ai_settings')
 async def set_ai_settings(request: Request, payload: dict[str, Any]) -> JSONResponse:
@@ -1500,7 +1436,6 @@ async def set_ai_settings(request: Request, payload: dict[str, Any]) -> JSONResp
         return JSONResponse({'ok': False, 'message': str(exc), 'ai': runtime_settings.ai_status()}, status_code=400)
     return JSONResponse({'ok': True, 'message': 'AI 설정을 적용했습니다.', 'ai': status})
 
-
 @app.delete('/api/system/ai_settings')
 async def clear_ai_settings(request: Request) -> JSONResponse:
     if not local_settings_allowed(_request_client_host(request)):
@@ -1508,13 +1443,11 @@ async def clear_ai_settings(request: Request) -> JSONResponse:
     status = runtime_settings.clear_ai_key(clear_saved=True)
     return JSONResponse({'ok': True, 'message': '입력 및 저장된 API 키를 삭제했습니다.', 'ai': status})
 
-
 def _normalize_gemini_model_id(value: Any) -> str:
     model_id = str(value or '').strip()
     if model_id.startswith('models/'):
         model_id = model_id.split('/', 1)[1]
     return clean_text(model_id, 100)
-
 
 def _gemini_model_score(item: dict[str, Any]) -> tuple[Any, ...]:
     model_id = _normalize_gemini_model_id(item.get('id')).lower()
@@ -1538,14 +1471,12 @@ def _gemini_model_score(item: dict[str, Any]) -> tuple[Any, ...]:
         model_id,
     )
 
-
 def _is_review_compatible_gemini_model(item: dict[str, Any]) -> bool:
     model_id = _normalize_gemini_model_id(item.get('id')).lower()
     display = str(item.get('display_name') or '').lower()
     combined = f'{model_id} {display}'
     excluded = ('embedding', 'aqa', 'imagen', 'veo', 'tts', 'live', 'audio', 'image', 'robotics', 'computer-use')
     return 'gemini' in combined and not any(token in combined for token in excluded)
-
 
 def _select_gemini_model(models: list[dict[str, Any]], current: str = '') -> str:
     current_id = _normalize_gemini_model_id(current)
@@ -1555,7 +1486,6 @@ def _select_gemini_model(models: list[dict[str, Any]], current: str = '') -> str
     if not models:
         return current_id or DEFAULT_GEMINI_MODEL
     return _normalize_gemini_model_id(max(models, key=_gemini_model_score).get('id'))
-
 
 def call_gemini_model_list(api_key: str | None = None) -> dict[str, Any]:
     key = str(api_key or runtime_settings.api_key() or '').strip()
@@ -1619,7 +1549,6 @@ def call_gemini_model_list(api_key: str | None = None) -> dict[str, Any]:
         runtime_settings.set_ai_tls_status('', '', clean_text(exc, 240))
         return {'ok': False, 'message': f'Gemini 모델 목록 조회 실패: {clean_text(exc, 240)}', 'models': []}
 
-
 def call_gemini_connection_test() -> dict[str, Any]:
     api_key = runtime_settings.api_key()
     if not api_key:
@@ -1671,7 +1600,6 @@ def call_gemini_connection_test() -> dict[str, Any]:
         runtime_settings.set_ai_tls_status('', '', clean_text(exc, 240))
         return {'ok': False, 'message': f'Gemini 연결 실패: {clean_text(exc, 240)}', 'model': model, 'models': model_result.get('models', [])}
 
-
 @app.post('/api/system/ai_models')
 async def list_ai_models(request: Request, payload: dict[str, Any] | None = None) -> JSONResponse:
     values = payload or {}
@@ -1687,7 +1615,6 @@ async def list_ai_models(request: Request, payload: dict[str, Any] | None = None
             pass
     return JSONResponse(result, status_code=200 if result.get('ok') else 400)
 
-
 @app.post('/api/system/ai_test')
 async def test_ai_settings(request: Request) -> JSONResponse:
     # Testing consumes a tiny API request, so on local builds only the server PC
@@ -1696,7 +1623,6 @@ async def test_ai_settings(request: Request) -> JSONResponse:
         return JSONResponse({'ok': False, 'message': 'AI 연결 테스트는 서버 PC의 로컬 교사 화면에서만 실행할 수 있습니다.'}, status_code=403)
     result = await asyncio.to_thread(call_gemini_connection_test)
     return JSONResponse(result, status_code=200 if result.get('ok') else 400)
-
 
 @app.get('/api/system/student_shortcut')
 async def student_shortcut(request: Request, room: str = '') -> Response:
@@ -1738,7 +1664,6 @@ async def student_shortcut(request: Request, room: str = '') -> Response:
         },
     )
 
-
 @app.get('/api/system/qr.png')
 async def room_qr_png(request: Request, room: str = '') -> Response:
     room_code = normalize_room_code(room)
@@ -1761,7 +1686,6 @@ async def room_qr_png(request: Request, room: str = '') -> Response:
         },
     )
 
-
 @app.post('/api/system/open_data_folder')
 async def open_data_folder(request: Request) -> JSONResponse:
     if not local_settings_allowed(_request_client_host(request)):
@@ -1777,7 +1701,6 @@ async def open_data_folder(request: Request) -> JSONResponse:
     except Exception as exc:
         return JSONResponse({'ok': False, 'message': f'폴더를 열지 못했습니다: {clean_text(exc, 160)}'}, status_code=500)
     return JSONResponse({'ok': True, 'message': 'ReMap 저장 폴더를 열었습니다.'})
-
 
 @app.get('/api/room/qr.svg')
 async def room_qr_svg(request: Request, code: str = '') -> Response:
@@ -1806,21 +1729,17 @@ async def room_qr_svg(request: Request, code: str = '') -> Response:
     img.save(buffer)
     return Response(buffer.getvalue(), media_type='image/svg+xml', headers={'Cache-Control': 'no-store'})
 
-
 @app.get('/character/{color_value}.svg')
 async def character_svg(color_value: str) -> Response:
     return Response(content=build_character_svg(color_value), media_type='image/svg+xml')
-
 
 @app.get('/')
 async def index() -> HTMLResponse:
     return HTMLResponse(STUDENT_HTML)
 
-
 @app.get('/teacher')
 async def teacher_page() -> HTMLResponse:
     return HTMLResponse(TEACHER_HTML)
-
 
 @app.get('/teacher/ceremony')
 async def teacher_ceremony_page(room: str = '') -> HTMLResponse:
@@ -1841,7 +1760,6 @@ async def teacher_ceremony_page(room: str = '') -> HTMLResponse:
     finally:
         unbind_room(token)
 
-
 @app.get('/api/room/info')
 async def room_info(code: str) -> JSONResponse:
     room_code = normalize_room_code(code)
@@ -1853,7 +1771,6 @@ async def room_info(code: str) -> JSONResponse:
         return JSONResponse({'ok': valid, 'title': state['settings']['room_title'] if valid else '', 'teacher_owner': state['settings'].get('teacher_owner', '') if valid else '', 'game_mode': state['settings'].get('game_mode', 'solo') if valid else 'solo', 'team_count': state['settings']['team_count'] if valid and state['settings'].get('game_mode') == 'team' else 0, 'question_count': state['settings']['question_count'] if valid else 0, 'question_time_limit': state['settings']['question_time_limit'] if valid else 0, 'map_width': state['settings']['map_width'] if valid else 0, 'map_height': state['settings']['map_height'] if valid else 0, 'map_type': state['settings'].get('map_type', 'open') if valid else 'open', 'map_label': map_label() if valid else '', 'treasure_enabled': bool(state['settings'].get('treasure_enabled')) if valid else False, 'round_id': int(state.get('round_id') or 1) if valid else 0, 'status': state['game_status'] if valid else 'invalid'})
     finally:
         unbind_room(token)
-
 
 @app.post('/api/room/prepare')
 async def room_prepare(payload: dict[str, Any]) -> JSONResponse:
@@ -1887,7 +1804,6 @@ async def room_prepare(payload: dict[str, Any]) -> JSONResponse:
     finally:
         unbind_room(token)
 
-
 @app.post('/api/room/presence')
 async def room_presence(payload: dict[str, Any]) -> JSONResponse:
     room_code = normalize_room_code(payload.get('code'))
@@ -1904,7 +1820,6 @@ async def room_presence(payload: dict[str, Any]) -> JSONResponse:
     finally:
         unbind_room(token)
 
-
 @app.post('/api/room/cancel_prepare_beacon')
 async def room_cancel_prepare_beacon(code: str = '', pending_id: str = '') -> JSONResponse:
     room_code = normalize_room_code(code)
@@ -1918,7 +1833,6 @@ async def room_cancel_prepare_beacon(code: str = '', pending_id: str = '') -> JS
         return JSONResponse({'ok': True})
     finally:
         unbind_room(token)
-
 
 @app.post('/api/room/cancel_prepare')
 async def room_cancel_prepare(payload: dict[str, Any]) -> JSONResponse:
@@ -1938,7 +1852,6 @@ async def room_cancel_prepare(payload: dict[str, Any]) -> JSONResponse:
             unbind_room(token)
     return JSONResponse({'ok': True})
 
-
 @app.get('/api/state')
 async def get_state(room: str = '') -> JSONResponse:
     room_code = normalize_room_code(room)
@@ -1947,7 +1860,6 @@ async def get_state(room: str = '') -> JSONResponse:
         return JSONResponse(full_payload())
     finally:
         unbind_room(token)
-
 
 @app.post('/api/teacher/create_room')
 async def create_room(payload: dict[str, Any]) -> JSONResponse:
@@ -2002,7 +1914,6 @@ async def create_room(payload: dict[str, Any]) -> JSONResponse:
     unbind_room(token)
     return response
 
-
 @app.post('/api/teacher/start')
 async def start_game(room: str = '') -> JSONResponse:
     token = bind_room(room)
@@ -2029,7 +1940,6 @@ async def start_game(room: str = '') -> JSONResponse:
     unbind_room(token)
     return JSONResponse({'ok': True})
 
-
 @app.post('/api/teacher/end')
 async def teacher_end_game(room: str = '') -> JSONResponse:
     token = bind_room(room)
@@ -2040,7 +1950,6 @@ async def teacher_end_game(room: str = '') -> JSONResponse:
         return JSONResponse({'ok': True})
     finally:
         unbind_room(token)
-
 
 @app.post('/api/teacher/new_room_setup')
 async def teacher_new_room_setup(room: str = '') -> JSONResponse:
@@ -2062,7 +1971,6 @@ async def teacher_new_room_setup(room: str = '') -> JSONResponse:
     await broadcast_state()
     unbind_room(token)
     return JSONResponse({'ok': True})
-
 
 @app.post('/api/teacher/clear_background')
 async def clear_background(room: str = '') -> JSONResponse:
@@ -2163,11 +2071,8 @@ async def teacher_reset_game(room: str = '') -> JSONResponse:
     finally:
         unbind_room(token)
 
-
-
 AI_REVIEW_STATUSES = {'통과', '확인 필요', '오류 가능성', '표현 모호', '검토 불가'}
 MAX_AI_REVIEW_QUESTIONS = 80
-
 
 def collect_question_review_items() -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
@@ -2188,7 +2093,6 @@ def collect_question_review_items() -> list[dict[str, Any]]:
             })
     return items
 
-
 def answer_candidate_numbers(text: Any) -> set[int]:
     raw = str(text or '')
     found: set[int] = set()
@@ -2200,7 +2104,6 @@ def answer_candidate_numbers(text: Any) -> set[int]:
         found.add(int(m.group(1)))
     return found
 
-
 def needs_external_fact_check(question: Any) -> bool:
     q = str(question or '')
     external_terms = [
@@ -2209,7 +2112,6 @@ def needs_external_fact_check(question: Any) -> bool:
         '날짜', '시간', '가격', '요금', '전화', '홈페이지', '인구', '순위', '랭킹'
     ]
     return any(term in q for term in external_terms)
-
 
 def sanitize_ai_review_item(raw: dict[str, Any], item_by_key: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
     key = str(raw.get('key') or '').strip()
@@ -2249,7 +2151,6 @@ def sanitize_ai_review_item(raw: dict[str, Any], item_by_key: dict[str, dict[str
         'confidence': confidence,
     }
 
-
 def parse_json_from_text(text: str) -> dict[str, Any]:
     text = str(text or '').strip()
     if not text:
@@ -2267,9 +2168,6 @@ def parse_json_from_text(text: str) -> dict[str, Any]:
         return json.loads(text[first:last+1])
     raise ValueError('json not found')
 
-
-
-
 def make_external_fact_review(base: dict[str, Any]) -> dict[str, Any]:
     return {
         **base,
@@ -2279,7 +2177,6 @@ def make_external_fact_review(base: dict[str, Any]) -> dict[str, Any]:
         'confidence': '낮음',
     }
 
-
 def make_ai_unavailable_review(base: dict[str, Any], message: str) -> dict[str, Any]:
     return {
         **base,
@@ -2288,7 +2185,6 @@ def make_ai_unavailable_review(base: dict[str, Any], message: str) -> dict[str, 
         'suggested_answer': '교사 확인 필요',
         'confidence': '낮음',
     }
-
 
 def friendly_gemini_error(code: int | None = None, detail: str = '') -> str:
     detail_text = str(detail or '')
@@ -2306,7 +2202,6 @@ def friendly_gemini_error(code: int | None = None, detail: str = '') -> str:
         compact = re.sub(r'\s+', ' ', detail_text).strip()[:180]
         return f'AI 검토 API 오류가 발생했습니다. 잠시 후 다시 시도해주세요. ({compact})'
     return 'AI 검토 API 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
-
 
 def gemini_model_candidates() -> list[str]:
     primary = runtime_settings.model()
@@ -2333,7 +2228,7 @@ def call_gemini_review(items: list[dict[str, Any]]) -> dict[str, Any]:
         return {
             'ok': False,
             'error_kind': 'missing_key',
-            'message': 'Gemini API 키가 설정되어 있지 않습니다. 교사 화면의 ⚙ 설정에서 키를 입력하거나 Render 환경변수 GEMINI_API_KEY를 설정해주세요.',
+            'message': 'Gemini API 키가 설정되어 있지 않습니다. 교사 화면의 [AI 설정]에서 키를 입력하거나 Render 환경변수 GEMINI_API_KEY를 설정해주세요.',
             'items': [],
         }
 
@@ -2438,7 +2333,6 @@ JSON 형식:
         'used_models': used_models,
     }
 
-
 @app.post('/api/teacher/ai_review')
 async def teacher_ai_review(room: str = '') -> JSONResponse:
     token = bind_room(room)
@@ -2502,7 +2396,6 @@ async def teacher_ai_review(room: str = '') -> JSONResponse:
         return JSONResponse({'ok': True, 'message': 'AI 문제 검토 완료', 'items': list(reviews.values()), 'meta': state['ai_review_meta']})
     finally:
         unbind_room(token)
-
 
 def build_questions_workbook_bytes() -> bytes:
     wb = Workbook()
@@ -2663,7 +2556,6 @@ def build_questions_workbook_bytes() -> bytes:
     bio.seek(0)
     return bio.getvalue()
 
-
 @app.get('/api/teacher/export_questions.xlsx')
 async def export_questions_xlsx(room: str = '') -> StreamingResponse:
     token = bind_room(room)
@@ -2713,7 +2605,6 @@ def parse_player_questions_payload(questions_raw: Any) -> tuple[list[Question], 
         return [], f'이 방은 문제 {required_count}개를 정확히 입력해야 합니다.'
     return questions, None
 
-
 def player_session_payload(message_type: str, player: Player) -> dict[str, Any]:
     return {
         'type': message_type,
@@ -2727,7 +2618,6 @@ def player_session_payload(message_type: str, player: Player) -> dict[str, Any]:
         'room_code': state['settings']['room_code'],
         'room': room_payload(),
     }
-
 
 @app.websocket('/ws/player')
 @app.websocket('//ws/player')
@@ -2986,7 +2876,6 @@ async def ws_player(ws: WebSocket) -> None:
         release_ws_resources(ws)
         unbind_room(room_token)
 
-
 @app.websocket('/ws/teacher')
 @app.websocket('//ws/teacher')
 async def ws_teacher(ws: WebSocket) -> None:
@@ -3005,9 +2894,6 @@ async def ws_teacher(ws: WebSocket) -> None:
         release_ws_resources(ws)
         unbind_room(room_token)
 
-
-
-
 TEACHER_CEREMONY_HTML = """
 <!DOCTYPE html>
 <html lang="ko">
@@ -3016,152 +2902,95 @@ TEACHER_CEREMONY_HTML = """
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ReMap 시상식</title>
 <style>
-:root{--bg0:#061326;--bg1:#0b2442;--card:#eef7ff;--text:#0f2545}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,'Noto Sans KR',sans-serif;background:radial-gradient(circle at 30% 0,rgba(56,189,248,.18),transparent 34%),linear-gradient(135deg,#061326,#0b2442 55%,#141b4c);color:#eff8ff}
-.topbar{height:64px;display:flex;align-items:center;justify-content:center;position:sticky;top:0;z-index:5;background:rgba(4,14,28,.88);border-bottom:1px solid rgba(125,211,252,.22);backdrop-filter:blur(10px)}.brand{position:absolute;left:18px;font-weight:1000;font-size:24px;background:linear-gradient(135deg,#38bdf8,#8b5cf6);-webkit-background-clip:text;color:transparent}.title{font-size:38px;font-weight:1000;letter-spacing:-1px;text-shadow:0 0 20px rgba(255,255,255,.42)}.close{position:absolute;right:18px;border:0;border-radius:999px;padding:10px 18px;font-weight:1000;color:#0f2545;background:linear-gradient(180deg,#fff,#dbeafe);cursor:pointer}
-.wrap{width:min(1180px,96vw);margin:18px auto 34px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(232,242,255,.96));border:2px solid rgba(15,31,58,.65);border-radius:28px;color:#0f2545;box-shadow:0 28px 90px rgba(0,0,0,.32);padding:22px;overflow:hidden}.kicker{display:inline-flex;gap:8px;align-items:center;padding:8px 18px;border-radius:999px;background:#071b33;color:#fde68a;border:2px solid #fbbf24;font-size:13px;font-weight:1000}.head{text-align:center}.head h1{margin:12px 0 5px;font-size:clamp(34px,5vw,58px);letter-spacing:-1px}.sub{color:#52708f;font-weight:800}.banner{display:flex;gap:14px;align-items:center;margin:18px 0 12px;padding:16px;border-radius:22px;background:linear-gradient(135deg,#dff6ff,#dfe7ff);border:1px solid rgba(91,141,204,.28)}.bannerIcon{font-size:34px}.banner strong{display:block;font-size:24px;color:#0f2545}.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);gap:14px}.panel{background:linear-gradient(180deg,#10223c,#07182d);color:#eef7ff;border-radius:24px;padding:16px;border:1px solid rgba(191,219,254,.22);box-shadow:0 18px 48px rgba(15,31,58,.18)}.panel h2{margin:0 0 12px;font-size:20px}.podium{display:grid;gap:10px}.podiumItem{position:relative;display:grid;grid-template-columns:68px minmax(0,1fr) 88px;align-items:center;gap:12px;padding:14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}.podiumItem.rank1{background:linear-gradient(135deg,rgba(251,191,36,.28),rgba(255,255,255,.08));border-color:rgba(251,191,36,.45)}.avatar{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.22))}.rankBadge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#e2e8f0;color:#0f2545;font-weight:1000;font-size:12px}.rank1 .rankBadge{background:linear-gradient(135deg,#fde68a,#f59e0b)}.name{display:block;margin-top:6px;color:#fff;font-size:21px;font-weight:1000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{color:#bad0ec;font-size:12px;margin-top:3px;font-weight:800}.score{text-align:right;color:#fbbf24;font-size:24px;font-weight:1000}.list{display:grid;gap:8px}.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);color:#eef7ff}.item strong{color:#fbbf24}.mini{font-size:12px;color:#aecaec}.mvp{display:grid;gap:9px}.mvpCard{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10)}.mvpIcon{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(56,189,248,.25),rgba(139,92,246,.20));font-size:22px}.log{max-height:190px;overflow:auto;display:grid;gap:6px}.empty{padding:28px;text-align:center;color:#aecaec;border:1px dashed rgba(255,255,255,.15);border-radius:18px}.foot{display:flex;justify-content:center;margin-top:16px}.home{border:0;border-radius:16px;padding:13px 34px;font-weight:1000;font-size:16px;background:linear-gradient(135deg,#38bdf8,#7c3aed);color:#fff;cursor:pointer}
-@media(max-width:760px){.topbar{height:56px}.title{font-size:26px}.wrap{margin:8px auto 18px;padding:14px;border-radius:20px}.grid{grid-template-columns:1fr}.head h1{font-size:30px}.podiumItem{grid-template-columns:58px minmax(0,1fr) 64px;padding:10px}.avatar{width:50px;height:50px}.name{font-size:16px}.score{font-size:18px}.close{right:8px;padding:8px 12px}.brand{left:10px;font-size:18px}.banner strong{font-size:18px}}
-
-/* ===== v3.26 teacher credit footer patch ===== */
-@media(max-width:1180px){
-  #createScreen .teacherCredit{
-    text-align:center!important;
-    margin-top:12px!important;
-    padding:10px 12px!important;
-    border-radius:14px!important;
-    background:rgba(255,255,255,.50)!important;
-    border:1px solid rgba(91,141,204,.18)!important;
-    color:#35516f!important;
-    font-size:12px!important;
-  }
-  #createScreen .teacherCredit div{white-space:normal!important;}
-}
-@media(min-width:1181px){
-  #createScreen .teacherCredit{
-    max-width:520px;
-    margin-left:auto;
-    padding-right:4px;
-  }
-}
-
-.aiReviewPanel{border-color:rgba(34,211,238,.30)!important;background:linear-gradient(180deg,rgba(14,165,233,.11),rgba(255,255,255,.052))!important}
-.aiReviewActions{display:flex;gap:8px;align-items:center;margin:8px 0 10px}.aiReviewActions button{width:100%;min-height:40px;padding:8px 10px;font-size:14px}.aiReviewBox{display:grid;gap:8px;max-height:220px;overflow:auto;padding-right:3px}.aiReviewSummary{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}.aiPill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:5px 8px;font-size:11px;font-weight:1000;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08)}.aiPill.ok{color:#dcfce7;background:rgba(22,163,74,.20)}.aiPill.warn{color:#fef3c7;background:rgba(245,158,11,.22)}.aiPill.bad{color:#fee2e2;background:rgba(239,68,68,.20)}.aiReviewItem{border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.065);border-radius:13px;padding:8px}.aiReviewItem b{display:block;color:#0f2544;font-size:13px;margin-bottom:4px}.aiReviewItem .mini{font-size:11px}.aiStatus{display:inline-block;border-radius:999px;padding:3px 7px;margin-right:5px;font-size:11px;font-weight:1000}.aiStatus.ok{background:rgba(34,197,94,.20);color:#dcfce7}.aiStatus.warn{background:rgba(245,158,11,.20);color:#fef3c7}.aiStatus.bad{background:rgba(239,68,68,.22);color:#fee2e2}.aiStatus.muted{background:rgba(148,163,184,.18);color:#e2e8f0}.aiReviewWarning{border:1px solid rgba(245,158,11,.28);border-radius:12px;padding:7px 8px;background:rgba(245,158,11,.12);color:#78350f;font-weight:900}
-#aiReviewBtn{background:linear-gradient(135deg,#22c55e,#0891b2 60%,#2563eb)!important;color:#fff!important;box-shadow:0 12px 24px rgba(14,165,233,.20)!important}
-@media(max-width:1180px){.aiReviewBox{max-height:180px}.aiReviewActions{margin-top:6px}}
-
-
-.winnerCrown{position:absolute;left:50%;top:-20px;transform:translateX(-50%) rotate(-7deg);z-index:6;font-size:34px;filter:drop-shadow(0 7px 9px rgba(0,0,0,.28)) drop-shadow(0 0 10px rgba(251,191,36,.52));animation:crownFloat 1.8s ease-in-out infinite alternate;pointer-events:none}
-@keyframes crownFloat{from{transform:translateX(-50%) translateY(0) rotate(-7deg)}to{transform:translateX(-50%) translateY(-3px) rotate(6deg)}}
-@media(max-width:760px){.winnerCrown{font-size:26px;top:-15px}}
-
-
-/* v3.32 teacher mobile AI review visibility */
-@media(max-width:1180px){
-  #operateScreen .rightCol{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;overflow:visible!important;padding-right:0!important;}
-  #operateScreen .rightCol .aiReviewPanel{order:99!important;width:100%!important;display:block!important;margin-bottom:10px!important;}
-  #operateScreen .aiReviewBox{max-height:none!important;overflow:visible!important;}
-}
-@media(max-width:820px) and (orientation:landscape){
-  #operateScreen .rightCol{grid-template-columns:1fr 1fr!important;align-items:start!important;}
-  #operateScreen .rightCol .aiReviewPanel{grid-column:1 / -1!important;}
-  #operateScreen .rightCol .aiReviewBox{max-height:160px!important;overflow:auto!important;}
-}
-
-
-/* ===== v3.34 student info compact grid + teacher setup 3-row patch ===== */
-/* Student prep: title stays wide, the six small room/nickname fields form 3 columns x 2 rows on phones. */
-#prepScreen .studentRoomInfoGrid .infoTitleCard{grid-column:1 / -1;}
-#prepScreen .studentRoomInfoGrid .compactInfoCard .value{word-break:keep-all;}
-@media (orientation:portrait) and (pointer:coarse), (max-width:760px){
-  #prepScreen .studentRoomInfoGrid{
-    grid-template-columns:repeat(3,minmax(0,1fr))!important;
-    gap:8px!important;
-  }
-  #prepScreen .studentRoomInfoGrid .infoTitleCard{
-    grid-column:1 / -1!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard{
-    min-height:76px!important;
-    padding:10px 8px!important;
-    display:flex!important;
-    flex-direction:column!important;
-    justify-content:center!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .label{
-    font-size:clamp(10px,2.9vw,12px)!important;
-    line-height:1.15!important;
-    margin-bottom:6px!important;
-    white-space:normal!important;
-    letter-spacing:-.45px!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .value{
-    font-size:clamp(18px,5vw,28px)!important;
-    line-height:1.05!important;
-    letter-spacing:-1.2px!important;
-    white-space:nowrap!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-  }
-  #prepScreen .studentRoomInfoGrid .infoTitleCard .value{
-    font-size:clamp(21px,6.2vw,34px)!important;
-  }
-}
-@media (orientation:portrait) and (pointer:coarse) and (max-width:380px){
-  #prepScreen .studentRoomInfoGrid{gap:6px!important;}
-  #prepScreen .studentRoomInfoGrid .compactInfoCard{padding:8px 6px!important;min-height:68px!important;border-radius:14px!important;}
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .value{font-size:clamp(16px,4.7vw,22px)!important;}
-}
-/* Student landscape keeps the previous compact side panel to avoid squeezing the question editor. */
-@media (orientation:landscape) and (pointer:coarse){
-  #prepScreen .studentRoomInfoGrid{grid-template-columns:1fr!important;}
-  #prepScreen .studentRoomInfoGrid .infoTitleCard{grid-column:auto!important;}
-}
-/* Teacher PC setup: compact numeric settings become 4 columns, so 10 fields render as 3 rows instead of 5. */
-@media (min-width:821px){
-  #createScreen .teacherSettingsGrid{
-    grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    gap:10px!important;
-  }
-  #createScreen .teacherSettingsGrid .field input{
-    min-height:40px!important;
-    padding:8px 10px!important;
-  }
-}
-
-
-/* ===== v3.38 treasure chest mode ===== */
-.treasureModeBox{background:linear-gradient(135deg,rgba(24,54,91,.96),rgba(13,37,70,.96));border:1px solid rgba(125,211,252,.34);border-radius:18px;padding:12px;box-shadow:0 14px 32px rgba(7,18,38,.18);color:#eaf7ff}
-.treasureToggleRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.treasureToggleLabel{display:flex;align-items:center;gap:9px;font-weight:1000;color:#eaf7ff}.treasureToggleLabel input{width:18px;height:18px;accent-color:#38bdf8}.treasureConfig{display:none;margin-top:12px;border-top:1px solid rgba(125,211,252,.22);padding-top:12px}.treasureConfig.active{display:block}.treasureTopRow{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);gap:10px;align-items:end}.treasureEditor{display:grid;gap:10px;margin-top:10px}.treasureItem{border:1px solid rgba(191,219,254,.20);background:linear-gradient(180deg,rgba(226,241,255,.12),rgba(255,255,255,.07));border-radius:16px;padding:10px}.treasureItemHeader{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;color:#fff;font-weight:1000}.treasureItem textarea{min-height:58px}.treasureItem textarea,.treasureItem input,.treasureItem select{background:linear-gradient(180deg,#f8fbff,#e7f1ff)!important;color:#102846!important;border-color:#b8d2f0!important}.treasureChoices{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}.treasureItem input,.treasureItem textarea,.treasureItem select{width:100%}.treasureMetaGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.treasureHint{font-size:12px;color:#b9d8f5;font-weight:800;line-height:1.35}.treasureSummaryPanel{border-color:rgba(251,191,36,.28)!important;background:linear-gradient(180deg,rgba(251,191,36,.10),rgba(255,255,255,.055))!important}.treasureSummaryItem{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);font-size:12px}.treasureSummaryItem strong{color:#0f172a!important;font-weight:1000}
-@media(max-width:820px){.treasureTopRow{grid-template-columns:1fr}.treasureChoices{grid-template-columns:1fr}.treasureMetaGrid{grid-template-columns:1fr 1fr}.treasureModeBox{padding:10px}}
-
+__REMAP_CSS__
 </style>
 </head>
 <body>
-<div class="topbar"><div class="brand">ReMap</div><div class="title">REMAP</div><button class="close" onclick="window.close()">닫기</button></div>
+__RM_SPRITE__
+__RM_WORLD__
+<div class="topbar">
+  <div class="brand"><svg class="ic" aria-hidden="true"><use href="#ic-remap"/></svg>ReMap</div>
+  <div class="title">REMAP</div>
+  <button class="close" onclick="window.close()"><svg class="ic" aria-hidden="true"><use href="#ic-x"/></svg>닫기</button>
+</div>
 <main class="wrap">
-  <section class="head"><div class="kicker">🏆 FINAL CEREMONY</div><h1>최종 결과 시상식</h1><div class="sub">교사용 시상식 화면입니다. 학생들과 함께 결과를 확인하세요.</div></section>
+  <section class="head">
+    <div class="kicker"><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>FINAL CEREMONY</div>
+    <h1 class="rmInk sun">최종 결과 시상식</h1>
+    <div class="sub">오늘의 ReMap 결과를 학생들과 함께 확인하세요.</div>
+    <div id="scoreRule" class="scoreRule"></div>
+  </section>
   <div id="banner" class="banner"></div>
   <section class="grid">
-    <div class="panel"><h2>개인 시상대</h2><div id="podium" class="podium"></div><h2 style="margin-top:18px">전체 개인 순위</h2><div id="fullRank" class="list"></div></div>
-    <div class="panel"><h2>MVP</h2><div id="mvp" class="mvp"></div><h2 style="margin-top:18px">팀 순위</h2><div id="teamRank" class="list"></div><h2 style="margin-top:18px">배틀 로그</h2><div id="logs" class="log"></div></div>
+    <div class="panel">
+      <h2><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>개인 시상대</h2>
+      <div id="podium" class="podium"></div>
+      <h2 style="margin-top:20px"><svg class="ic" aria-hidden="true"><use href="#ic-list"/></svg>전체 개인 순위</h2>
+      <div id="fullRank" class="list"></div>
+    </div>
+    <div class="panel">
+      <h2><svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg>MVP</h2>
+      <div id="mvp" class="mvp"></div>
+      <h2 style="margin-top:20px"><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg>팀 순위</h2>
+      <div id="teamRank" class="list"></div>
+      <h2 style="margin-top:20px"><svg class="ic" aria-hidden="true"><use href="#ic-swords"/></svg>배틀 로그</h2>
+      <div id="logs" class="log"></div>
+    </div>
   </section>
-  <div class="foot"><button class="home" onclick="window.close()">닫기</button></div>
+  <div class="foot"><button class="home" onclick="window.close()"><svg class="ic" aria-hidden="true"><use href="#ic-home"/></svg>닫기</button></div>
 </main>
 <script>
 const payload=__PAYLOAD__;
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
 function charUrl(c){return '/character/'+encodeURIComponent(String(c||'#60a5fa').replace('#',''))+'.svg';}
-function medal(r){return r===1?'🥇':r===2?'🥈':r===3?'🥉':'🏅';}
+function ic(n){return '<svg class="ic" aria-hidden="true"><use href="#ic-'+n+'"/></svg>';}
+function medal(r){return r===1?ic('trophy'):r<=3?ic('medal'):ic('star');}
+function wdl(p){
+  const w=Number(p.wins||0),d=Number(p.draws||0),l=Number(p.losses||0);
+  return `<span class="wdl" title="승 ${w} · 무 ${d} · 패 ${l}"><b class="w">${w}승</b><b class="d">${d}무</b><b class="l">${l}패</b></span>`;
+}
 const ranks=payload.rankings||[], stats=payload.player_stats||[], teams=payload.team_rankings||[], logs=payload.logs||[];
+const rule=payload.score_rule||{win:3,draw:1,lose:0};
+document.getElementById('scoreRule').innerHTML=
+  `<span>점수 규칙</span><b class="win">승리 ${Number(rule.win)}점</b><span>·</span><b class="draw">무승부 ${Number(rule.draw)}점</b><span>·</span><b class="lose">패배 ${Number(rule.lose)}점</b>`+
+  `<span>→ 최종 점수 = 승리 수 × ${Number(rule.win)} + 무승부 수 × ${Number(rule.draw)}</span>`;
+
 const byRank={};ranks.slice(0,3).forEach(r=>byRank[Number(r.rank)||0]=r);
-document.getElementById('banner').innerHTML=payload.winner_team?`<div class="bannerIcon">🏆</div><div><span class="mini">팀전 우승</span><strong>${escapeHtml(payload.winner_team.team)}팀</strong><span>${Number(payload.winner_team.score||0)}점으로 우승!</span></div>`:`<div class="bannerIcon">🎮</div><div><span class="mini">게임 모드</span><strong>개인전 결과</strong><span>개인 순위와 MVP를 확인합니다.</span></div>`;
-function podiumSlot(p,rank){return p?`<div class="podiumItem rank${rank}">${rank===1?'<div class="winnerCrown" aria-hidden="true">👑</div>':''}<img class="avatar" src="${charUrl(p.color)}" alt=""><div><span class="rankBadge">${medal(rank)} ${rank}위</span><span class="name">${escapeHtml(p.nickname)}</span><div class="meta">${p.team?escapeHtml(p.team)+'팀 · ':''}정답 ${Number(p.correct_count||0)}개 · 배틀 ${Number(p.battles_played||0)}회</div></div><div class="score">${Number(p.score||0)}점</div></div>`:`<div class="podiumItem rank${rank}"><div></div><div><span class="rankBadge">${rank}위</span><span class="name">참가자 없음</span><div class="meta">기록 없음</div></div><div class="score">-</div></div>`;}
-document.getElementById('podium').innerHTML=ranks.length?[1,2,3].map(r=>podiumSlot(byRank[r],r)).join(''):'<div class="empty">아직 결과가 없습니다.</div>';
-document.getElementById('fullRank').innerHTML=stats.length?stats.map((p,i)=>`<div class="item"><span>${i+1}. ${escapeHtml(p.nickname)}${p.team?` <span class="mini">(${escapeHtml(p.team)})</span>`:''}<br><span class="mini">정답 ${Number(p.correct_count||0)}/${Number(p.answer_count||0)} · 배틀 ${Number(p.battles_played||0)}회</span></span><strong>${Number(p.score||0)}점</strong></div>`).join(''):'<div class="empty">참가자 기록이 없습니다.</div>';
+document.getElementById('banner').innerHTML=payload.winner_team
+  ? `<div class="bannerIcon">${ic('trophy')}</div><div><span class="mini">팀전 우승</span><strong>${escapeHtml(payload.winner_team.team)}팀</strong><span>${Number(payload.winner_team.score||0)}점으로 우승!</span></div>`
+  : `<div class="bannerIcon">${ic('flag')}</div><div><span class="mini">게임 모드</span><strong>개인전 결과</strong><span>개인 순위와 MVP를 확인합니다.</span></div>`;
+
+function podiumSlot(p,rank){
+  if(!p) return `<div class="podiumItem rank${rank}"><div class="meta">기록 없음</div><span class="name">참가자 없음</span><div class="score">-</div><div class="base">${rank}</div></div>`;
+  const confetti=rank===1?'<div class="confetti"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>':'';
+  const crown=rank===1?`<div class="winnerCrown" aria-hidden="true">${ic('crown')}</div>`:'';
+  return `<div class="podiumItem rank${rank}">
+    <div class="spotlight" aria-hidden="true"></div>${confetti}${crown}
+    <img class="avatar" src="${charUrl(p.color)}" alt="">
+    <span class="rankBadge">${medal(rank)}${rank}위</span>
+    <span class="name">${escapeHtml(p.nickname)}</span>
+    <div class="meta">${p.team?escapeHtml(p.team)+'팀 · ':''}정답 ${Number(p.correct_count||0)}개 · 배틀 ${Number(p.battles_played||0)}회</div>
+    ${wdl(p)}
+    <div class="score">${Number(p.score||0)}점</div>
+    <div class="base">${rank}</div>
+  </div>`;
+}
+document.getElementById('podium').innerHTML=ranks.length?[2,1,3].map(r=>podiumSlot(byRank[r],r)).join(''):'<div class="empty">아직 결과가 없습니다.</div>';
+
+document.getElementById('fullRank').innerHTML=stats.length?stats.map((p,i)=>
+  `<div class="item"><span>${i+1}. ${escapeHtml(p.nickname)}${p.team?` <span class="mini">(${escapeHtml(p.team)})</span>`:''}${wdl(p)}<br><span class="mini">정답 ${Number(p.correct_count||0)}/${Number(p.answer_count||0)} · 배틀 ${Number(p.battles_played||0)}회</span></span><strong>${Number(p.score||0)}점</strong></div>`
+).join(''):'<div class="empty">참가자 기록이 없습니다.</div>';
+
 const mvp=ranks[0]||null,best=payload.best_correct||null,most=payload.most_battles||null;
-document.getElementById('mvp').innerHTML=`<div class="mvpCard"><div class="mvpIcon">👑</div><div><b>${mvp?escapeHtml(mvp.nickname):'-'}</b><div class="mini">최고 점수 MVP · ${mvp?Number(mvp.score||0):0}점</div></div></div><div class="mvpCard"><div class="mvpIcon">✅</div><div><b>${best?escapeHtml(best.nickname):'-'}</b><div class="mini">가장 많이 맞힌 학생 · ${best?Number(best.correct_count||0):0}개</div></div></div><div class="mvpCard"><div class="mvpIcon">⚔️</div><div><b>${most?escapeHtml(most.nickname):'-'}</b><div class="mini">가장 많은 배틀 · ${most?Number(most.battles_played||0):0}회</div></div></div>`;
-document.getElementById('teamRank').innerHTML=teams.length?teams.map(t=>`<div class="item"><span>${Number(t.rank||0)}. ${escapeHtml(t.team)}팀</span><strong>${Number(t.score||0)}점</strong></div>`).join(''):'<div class="empty">개인전 모드</div>';
-document.getElementById('logs').innerHTML=logs.length?logs.slice().reverse().map(l=>`<div class="item"><span>${escapeHtml(l.time||'')}</span><span>${escapeHtml(l.message||'')}</span></div>`).join(''):'<div class="empty">배틀 기록 없음</div>';
+document.getElementById('mvp').innerHTML=
+  `<div class="mvpCard"><div class="mvpIcon">${ic('crown')}</div><div><b>${mvp?escapeHtml(mvp.nickname):'-'}</b><div class="mini">최고 점수 MVP · ${mvp?Number(mvp.score||0):0}점</div></div></div>`+
+  `<div class="mvpCard"><div class="mvpIcon">${ic('target')}</div><div><b>${best?escapeHtml(best.nickname):'-'}</b><div class="mini">가장 많이 맞힌 학생 · ${best?Number(best.correct_count||0):0}개</div></div></div>`+
+  `<div class="mvpCard"><div class="mvpIcon">${ic('swords')}</div><div><b>${most?escapeHtml(most.nickname):'-'}</b><div class="mini">가장 많은 배틀 · ${most?Number(most.battles_played||0):0}회</div></div></div>`;
+
+document.getElementById('teamRank').innerHTML=teams.length?teams.map(t=>
+  `<div class="item"><span>${Number(t.rank||0)}. ${escapeHtml(t.team)}팀</span><strong>${Number(t.score||0)}점</strong></div>`).join(''):'<div class="empty">개인전 모드</div>';
+document.getElementById('logs').innerHTML=logs.length?logs.slice().reverse().map(l=>
+  `<div class="item"><span>${escapeHtml(l.time||'')}</span><span>${escapeHtml(l.message||'')}</span></div>`).join(''):'<div class="empty">배틀 기록 없음</div>';
 </script>
 </body>
 </html>
@@ -3175,1730 +3004,49 @@ STUDENT_HTML = """
 <meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover' />
 <title>ReMap 코어</title>
 <style>
-:root{
-  --bg0:#06111f;
-  --bg1:#071b35;
-  --bg2:#0b2852;
-  --card:rgba(15,31,58,.74);
-  --card2:rgba(12,26,48,.86);
-  --line:rgba(148,197,255,.22);
-  --line2:rgba(255,255,255,.12);
-  --text:#eef7ff;
-  --muted:#9fb7d5;
-  --blue:#38bdf8;
-  --blue2:#2563eb;
-  --cyan:#22d3ee;
-  --violet:#8b5cf6;
-  --green:#22c55e;
-  --red:#ef4444;
-  --amber:#f59e0b;
-}
-html,body{margin:0;height:100%;font-family:Arial,"Malgun Gothic",sans-serif;background:var(--bg0);color:var(--text);overflow:hidden}*{box-sizing:border-box}
-body{display:flex;flex-direction:column;background:
-  radial-gradient(circle at 18% 8%,rgba(56,189,248,.22),transparent 32%),
-  radial-gradient(circle at 82% 16%,rgba(139,92,246,.20),transparent 30%),
-  radial-gradient(circle at 55% 92%,rgba(34,211,238,.13),transparent 36%),
-  linear-gradient(135deg,var(--bg0),var(--bg1) 48%,var(--bg2));
-}
-button,input,textarea,select{font:inherit;border-radius:14px;border:1px solid var(--line);padding:10px 12px;background:rgba(255,255,255,.08);color:var(--text);outline:none}
-textarea{min-height:72px;resize:vertical}select option{color:#111827;background:#fff}input::placeholder,textarea::placeholder{color:rgba(223,244,255,.52)}
-input:focus,textarea:focus,select:focus{border-color:rgba(56,189,248,.72);box-shadow:0 0 0 3px rgba(56,189,248,.14)}
-button{cursor:pointer;border:none;color:#fff;font-weight:900;background:linear-gradient(135deg,#38bdf8,#2563eb 58%,#7c3aed);box-shadow:0 14px 30px rgba(37,99,235,.22);transition:.16s ease transform,.16s ease filter,.16s ease box-shadow}
-button:hover{transform:translateY(-1px);filter:brightness(1.07);box-shadow:0 18px 36px rgba(56,189,248,.25)}button:active{transform:translateY(0)}button:disabled{opacity:.58;cursor:not-allowed;transform:none;filter:none}
-button.secondary{background:linear-gradient(135deg,#22d3ee,#3b82f6)}button.ghost{background:rgba(255,255,255,.08);color:#dff4ff;border:1px solid var(--line);box-shadow:none}
-.topbar{height:64px;background:rgba(6,17,31,.78);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;gap:14px;backdrop-filter:blur(16px);box-shadow:0 12px 34px rgba(0,0,0,.22);z-index:5;position:relative}
-.brand{font-weight:1000;font-size:20px;letter-spacing:.2px;background:linear-gradient(135deg,#eff6ff,#38bdf8 45%,#a78bfa);-webkit-background-clip:text;color:transparent;text-shadow:0 0 24px rgba(56,189,248,.14)}
-.roomTitle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,58vw);font-weight:1000;text-align:center;font-size:32px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffffff!important;text-shadow:0 3px 12px rgba(255,255,255,.38),0 0 22px rgba(255,255,255,.22);letter-spacing:.8px;pointer-events:none;}
-.statusBadge{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:linear-gradient(135deg,rgba(34,211,238,.20),rgba(59,130,246,.22));border:1px solid rgba(125,211,252,.38);color:#dff9ff;font-size:12px;font-weight:1000;box-shadow:0 0 24px rgba(34,211,238,.12)}
-.statusBadge::before{content:"";width:8px;height:8px;border-radius:999px;background:#22c55e;box-shadow:0 0 14px rgba(34,197,94,.85)}
-.statusBadge.status-running{background:linear-gradient(135deg,#16a34a,#22c55e)!important;border-color:rgba(187,247,208,.88)!important;color:#ffffff!important;box-shadow:0 0 28px rgba(34,197,94,.36),0 10px 24px rgba(22,163,74,.22)!important}
-.statusBadge.status-running::before{background:#dcfce7!important;box-shadow:0 0 16px rgba(220,252,231,.95)!important}
-.statusBadge.status-finished{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;border-color:rgba(254,202,202,.88)!important;color:#ffffff!important;box-shadow:0 0 28px rgba(239,68,68,.36),0 10px 24px rgba(185,28,28,.22)!important}
-.statusBadge.status-finished::before{background:#fee2e2!important;box-shadow:0 0 16px rgba(254,226,226,.95)!important}
-.statusBadge.status-waiting{background:linear-gradient(135deg,#facc15,#f59e0b)!important;border-color:rgba(254,240,138,.92)!important;color:#172033!important;box-shadow:0 0 28px rgba(245,158,11,.34),0 10px 24px rgba(180,83,9,.18)!important}
-.statusBadge.status-waiting::before{background:#14532d!important;box-shadow:0 0 12px rgba(20,83,45,.55)!important}
-.topLeaveBtn{display:none;align-items:center;justify-content:center;height:32px;padding:0 12px;border-radius:999px;background:linear-gradient(135deg,#eef6ff,#dbeafe);color:#12315a;font-weight:1000;font-size:12px;border:1px solid rgba(125,211,252,.45);box-shadow:0 8px 20px rgba(15,31,58,.16);white-space:nowrap}
-#joinScreen,#prepScreen,#gameScreen,#endScreen{width:100%;height:calc(100vh - 64px)}#prepScreen,#gameScreen,#endScreen{display:none}
-#joinScreen,#prepScreen{justify-content:center;padding:20px;overflow:auto;background:
-  radial-gradient(circle at 18% 18%,rgba(56,189,248,.16),transparent 30%),
-  radial-gradient(circle at 88% 10%,rgba(139,92,246,.12),transparent 28%);
-}
-#joinScreen{display:flex;align-items:center}#prepScreen{display:none;align-items:flex-start;padding-top:28px;padding-bottom:28px}.card{width:min(920px,95vw);background:linear-gradient(180deg,rgba(15,31,58,.86),rgba(10,24,45,.88));border:1px solid var(--line);border-radius:28px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.08);position:relative;overflow:hidden}.card::before{content:"";position:absolute;inset:-1px;background:radial-gradient(circle at 12% 0,rgba(56,189,248,.18),transparent 28%),radial-gradient(circle at 88% 18%,rgba(236,72,153,.10),transparent 25%);pointer-events:none}.card>*{position:relative}.card h1{color:#fff!important;line-height:1.25;padding-top:2px}.row{display:flex;gap:10px;flex-wrap:wrap}.stack{display:flex;flex-direction:column;gap:8px}.mini{font-size:12px;color:var(--muted);line-height:1.45}.badge{padding:5px 9px;border-radius:999px;background:rgba(34,211,238,.15);border:1px solid rgba(125,211,252,.28);font-size:12px;color:#bdefff;font-weight:900}
-.panel{background:linear-gradient(180deg,rgba(255,255,255,.095),rgba(255,255,255,.052));border:1px solid var(--line);border-radius:22px;padding:14px;box-shadow:0 18px 44px rgba(0,0,0,.20);backdrop-filter:blur(14px);margin-bottom:10px}.panel h3{margin:0 0 10px 0;font-size:16px;color:#f4fbff}.panelTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-#questionsList{max-height:320px;overflow:auto;padding-right:6px}#questionsList .qitem{padding:10px;margin:8px 0;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:16px}.teamWrap,.colorWrap{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.teamBtn,.colorBtn{padding:9px 12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.08);cursor:pointer;font-weight:900;color:#dff4ff;box-shadow:none}.teamBtn.active{background:linear-gradient(135deg,#38bdf8,#2563eb 58%,#7c3aed);color:#fff;border-color:rgba(125,211,252,.65);box-shadow:0 16px 34px rgba(37,99,235,.24)}.colorBtn{width:32px;height:32px;padding:0;border-radius:999px}.colorBtn.active{outline:3px solid rgba(125,211,252,.72);outline-offset:2px}
-.infoGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.infoCard{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:18px;padding:10px}.label{font-size:12px;color:#b8cce8;margin-bottom:5px;font-weight:800}.value{font-weight:900;color:#fff}
-#gameScreen{grid-template-columns:280px minmax(0,1fr) 300px;gap:12px;padding:12px;height:calc(100vh - 64px);overflow:hidden}.studentCol{min-height:0;overflow:auto;padding-right:2px}.studentMain{min-width:0;min-height:0;display:flex}.studentMapPanel{width:100%;min-width:0;min-height:0;display:flex;flex-direction:column;padding:15px}.mapHeader{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px}.mapTitleWrap h3{margin:0;color:#fff}.mapTitleWrap .mini{margin-top:3px}#mapWrap{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;background:linear-gradient(180deg,rgba(10,28,54,.74),rgba(8,20,38,.80));border:1px solid rgba(255,255,255,.09);border-radius:20px;padding:10px;position:relative;overflow:hidden}#mapWrap::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(56,189,248,.10),transparent 45%);pointer-events:none}
-canvas{position:relative;max-width:100%;max-height:100%;border:2px solid rgba(125,211,252,.38);border-radius:20px;background:#d5e4f7;box-shadow:0 26px 60px rgba(0,0,0,.32),0 0 0 8px rgba(255,255,255,.035)}
-#gameCanvas{transform:scale(var(--student-map-scale,1));transform-origin:center center;transition:transform .12s ease}
-.mapZoomControls{position:absolute;right:12px;bottom:12px;z-index:18;display:none;align-items:center;gap:6px;padding:6px;border-radius:999px;background:rgba(238,247,255,.88);border:1px solid rgba(125,211,252,.45);box-shadow:0 10px 24px rgba(15,31,58,.20);backdrop-filter:blur(10px)}
-.mapZoomControls button{width:34px;height:30px;min-height:30px;padding:0;border-radius:999px;background:linear-gradient(135deg,#eef6ff,#dbeafe);color:#12315a;font-weight:1000;box-shadow:none}
-.mapZoomControls span{min-width:44px;text-align:center;color:#12315a;font-weight:1000;font-size:12px}
-#topInfo{position:static;width:100%;z-index:auto;background:transparent;backdrop-filter:none;border:none;border-radius:0;padding:0;box-shadow:none}.statHero{padding:12px;border-radius:18px;background:linear-gradient(135deg,rgba(34,211,238,.14),rgba(99,102,241,.16));border:1px solid rgba(125,211,252,.22);margin-bottom:8px}.statHero strong{display:block;margin-top:4px;font-size:18px;color:#fff}.rankItem,.battleItem,.logItem{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px;color:#dceeff}.rankItem:last-child,.battleItem:last-child,.logItem:last-child{border-bottom:none}.rankItem span:first-child,.battleItem span:first-child,.logItem span:first-child{color:#b7c9e2}.rankItem strong,.battleItem strong{color:#fff}.teamPill{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.28);color:#bbf7d0;font-size:12px;font-weight:900}.leaveWrap{padding-top:4px}#leaveBtn{width:100%}
-#battleOverlay{position:fixed;inset:0;background:radial-gradient(circle at 50% 42%,rgba(56,189,248,.24),transparent 34%),radial-gradient(circle at 20% 20%,rgba(139,92,246,.22),transparent 28%),rgba(3,7,18,.76);display:none;align-items:center;justify-content:center;z-index:20;padding:16px;backdrop-filter:blur(10px)}#battleCard{width:min(760px,94vw);background:linear-gradient(180deg,rgba(15,31,58,.96),rgba(8,18,35,.98));border:1px solid rgba(125,211,252,.36);border-radius:28px;padding:22px;box-shadow:0 30px 90px rgba(0,0,0,.46),0 0 0 1px rgba(255,255,255,.06),inset 0 1px 0 rgba(255,255,255,.10);position:relative;overflow:hidden;animation:battleCardIn .26s ease-out}#battleCard::before{content:"";position:absolute;inset:-2px;background:radial-gradient(circle at 18% 0,rgba(56,189,248,.20),transparent 28%),radial-gradient(circle at 90% 12%,rgba(236,72,153,.14),transparent 28%);pointer-events:none}#battleCard>*{position:relative}#battleCard.intro{width:min(680px,92vw);text-align:center}.battleVsStage{padding:36px 0 22px;text-align:center}.battleVsText{font-size:clamp(34px,7vw,72px);font-weight:1000;line-height:1.08;letter-spacing:-1px;background:linear-gradient(135deg,#fff,#38bdf8 45%,#fbbf24);-webkit-background-clip:text;color:transparent;text-shadow:0 18px 45px rgba(56,189,248,.22);animation:vsPop .62s cubic-bezier(.17,.89,.29,1.28)}.battleVsSub{margin-top:12px;color:#dff4ff;font-weight:900}.choice{display:block;width:100%;text-align:left;margin:10px 0;padding:14px 15px;background:linear-gradient(135deg,rgba(255,255,255,.09),rgba(255,255,255,.045));border-radius:16px;border:1px solid rgba(125,211,252,.20);color:#eef7ff;box-shadow:0 10px 24px rgba(0,0,0,.14);transition:.16s ease transform,.16s ease background,.16s ease border-color,.16s ease box-shadow;position:relative;overflow:hidden}.choice:hover{transform:translateY(-2px);background:linear-gradient(135deg,rgba(56,189,248,.26),rgba(99,102,241,.18));border-color:rgba(125,211,252,.58);box-shadow:0 16px 34px rgba(56,189,248,.18)}.choice:active{transform:scale(.985)}.choice.selected{border-color:rgba(250,204,21,.78);background:linear-gradient(135deg,rgba(250,204,21,.26),rgba(245,158,11,.16))}.choice.correct{background:linear-gradient(135deg,rgba(34,197,94,.94),rgba(22,163,74,.86));border-color:rgba(187,247,208,.82);color:#fff;animation:choiceGood .45s ease}.choice.wrong{background:linear-gradient(135deg,rgba(239,68,68,.96),rgba(185,28,28,.88));border-color:rgba(254,202,202,.74);color:#fff;animation:choiceBad .42s ease}.choice.locked{pointer-events:none;opacity:.82}.battleHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}.battleTitleText{margin:0;font-size:24px;color:#f8fbff}.battleTimerPill{display:inline-flex;align-items:center;justify-content:center;min-width:112px;padding:9px 12px;border-radius:999px;background:linear-gradient(135deg,rgba(14,165,233,.26),rgba(99,102,241,.24));border:1px solid rgba(125,211,252,.32);font-weight:1000;color:#e0f7ff}.battleQuestionBox{font-size:22px;line-height:1.45;margin:12px 0 16px;color:#f4fbff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:18px;padding:16px}.battleWaiting{font-size:18px;text-align:center;color:#dbeafe;padding:18px 0}.battleProgressBar{height:8px;background:rgba(255,255,255,.09);border-radius:999px;overflow:hidden;margin:8px 0 12px}.battleProgressBar span{display:block;height:100%;background:linear-gradient(90deg,#38bdf8,#8b5cf6);border-radius:999px}#battleEffect{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.86);display:none;z-index:35;padding:22px 38px;border-radius:26px;color:#fff;font-size:clamp(36px,8vw,78px);font-weight:1000;text-align:center;letter-spacing:-1px;box-shadow:0 28px 80px rgba(0,0,0,.38);pointer-events:none;text-shadow:0 6px 22px rgba(0,0,0,.28)}#battleEffect.success{display:block;background:linear-gradient(135deg,#22c55e,#16a34a);animation:effectPop .68s ease-out}#battleEffect.error{display:block;background:linear-gradient(135deg,#ef4444,#b91c1c);animation:effectShake .68s ease-out}#toast{position:fixed;left:50%;padding:10px 16px;border-radius:14px;background:#0f172a;color:#fff;display:none;z-index:40;box-shadow:0 10px 30px rgba(15,23,42,.25);pointer-events:none;text-align:center}#toast.bottom{bottom:16px;transform:translateX(-50%)}#toast.center{top:50%;transform:translate(-50%,-50%);font-size:30px;font-weight:800;padding:18px 30px;background:rgba(15,23,42,.92)}#toast.feedback{top:17%;transform:translateX(-50%);font-size:34px;font-weight:900;padding:18px 34px;min-width:220px;background:rgba(15,23,42,.94);border:2px solid rgba(255,255,255,.18);text-shadow:0 2px 8px rgba(15,23,42,.22)}#toast.success{background:rgba(22,163,74,.96)}#toast.error{background:rgba(220,38,38,.96)}#countdownOverlay{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,rgba(56,189,248,.25),transparent 35%),rgba(3,7,18,.62);display:none;align-items:center;justify-content:center;z-index:28;pointer-events:none;backdrop-filter:blur(6px)}#countdownText{font-size:min(20vw,142px);font-weight:1000;color:#fff;text-shadow:0 16px 50px rgba(56,189,248,.35),0 2px 0 rgba(15,23,42,.26);letter-spacing:2px;animation:countPulse .82s ease-out}#countdownText.start{font-size:min(15vw,112px);background:linear-gradient(135deg,#fff,#38bdf8,#fbbf24);-webkit-background-clip:text;color:transparent}#resultOverlay{position:fixed;inset:0;background:radial-gradient(circle at 50% 42%,rgba(56,189,248,.20),transparent 34%),rgba(3,7,18,.66);display:none;align-items:center;justify-content:center;z-index:25;backdrop-filter:blur(9px)}.resultCard{width:min(520px,92vw);background:linear-gradient(180deg,rgba(15,31,58,.96),rgba(8,18,35,.98));border:1px solid rgba(125,211,252,.36);border-radius:28px;padding:28px 24px;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.10);animation:resultRise .32s ease-out}.resultCard.win{border-color:rgba(187,247,208,.62);box-shadow:0 30px 90px rgba(0,0,0,.46),0 0 42px rgba(34,197,94,.18)}.resultCard.lose{border-color:rgba(254,202,202,.55);box-shadow:0 30px 90px rgba(0,0,0,.46),0 0 42px rgba(239,68,68,.15)}.resultCard.draw{border-color:rgba(191,219,254,.58)}#resultTitle{font-size:clamp(44px,9vw,78px)!important;margin:0;background:linear-gradient(135deg,#fff,#38bdf8);-webkit-background-clip:text;color:transparent;animation:resultTitlePop .6s cubic-bezier(.17,.89,.29,1.28)}.resultCard.win #resultTitle{background:linear-gradient(135deg,#fff,#22c55e,#fbbf24);-webkit-background-clip:text;color:transparent}.resultCard.lose #resultTitle{background:linear-gradient(135deg,#fff,#ef4444);-webkit-background-clip:text;color:transparent}.resultCard.draw #resultTitle{background:linear-gradient(135deg,#fff,#60a5fa);-webkit-background-clip:text;color:transparent}#resultText{font-size:18px!important;line-height:1.65;color:#dbeafe;margin:16px 0 18px!important}.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.podiumCard{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:18px;padding:12px;text-align:center}.winnerBanner{background:linear-gradient(135deg,rgba(34,211,238,.18),rgba(99,102,241,.20));border:1px solid rgba(125,211,252,.28);border-radius:18px;padding:14px;margin-bottom:12px;color:#fff;font-weight:900;font-size:22px}.statBox{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:16px;padding:10px;margin:10px 0}@keyframes battleCardIn{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes vsPop{0%{opacity:0;transform:scale(.52) rotate(-2deg)}70%{opacity:1;transform:scale(1.08)}100%{transform:scale(1)}}@keyframes choiceGood{0%,100%{transform:translateX(0)}35%{transform:translateX(5px)}}@keyframes choiceBad{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-3px)}}@keyframes effectPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}@keyframes effectShake{0%{opacity:0;transform:translate(-50%,-50%) scale(.75)}20%{opacity:1;transform:translate(calc(-50% - 8px),-50%) scale(1.02)}40%{transform:translate(calc(-50% + 8px),-50%) scale(1.02)}65%{transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.96)}}@keyframes countPulse{0%{opacity:0;transform:scale(.45)}45%{opacity:1;transform:scale(1.12)}100%{transform:scale(1)}}@keyframes resultRise{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes resultTitlePop{from{transform:scale(.62);opacity:0}to{transform:scale(1);opacity:1}}
-#endScreen{padding:24px;overflow:auto;background:transparent}
-.awardShell{width:min(1180px,96vw);margin:0 auto;position:relative;overflow:hidden;padding:22px;background:linear-gradient(180deg,rgba(15,31,58,.88),rgba(8,18,35,.92));border:1px solid rgba(125,211,252,.32);box-shadow:0 30px 90px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.10);animation:awardFadeIn .45s ease-out}.awardShell::before{content:"";position:absolute;inset:-1px;background:radial-gradient(circle at 20% 0,rgba(56,189,248,.20),transparent 28%),radial-gradient(circle at 88% 8%,rgba(250,204,21,.16),transparent 25%),radial-gradient(circle at 50% 100%,rgba(139,92,246,.18),transparent 40%);pointer-events:none}.awardShell>*{position:relative}.awardHeader{display:grid;grid-template-columns:150px 1fr 150px;gap:14px;align-items:center;margin-bottom:12px}.brandMascotWrap{display:flex;align-items:center;justify-content:center}.brandMascot{width:120px;height:120px;object-fit:contain;border-radius:0;border:0;background:transparent;box-shadow:none;filter:drop-shadow(0 14px 22px rgba(15,31,58,.30)) drop-shadow(0 0 8px rgba(56,189,248,.18));animation:mascotFloat 2.4s ease-in-out infinite}.awardTitleBox{text-align:center}.awardKicker{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.28);color:#fde68a;font-weight:1000;font-size:12px}.awardMainTitle{margin:8px 0 2px;font-size:clamp(38px,6vw,70px);font-weight:1000;letter-spacing:-1px;background:linear-gradient(135deg,#fff,#38bdf8 45%,#fbbf24);-webkit-background-clip:text;color:transparent;text-shadow:0 20px 60px rgba(56,189,248,.18);animation:awardTitlePop .7s cubic-bezier(.17,.89,.29,1.22)}.awardSubtitle{color:#b8cce8;font-weight:800}.awardGrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.8fr);gap:14px;margin-top:12px}.awardCard{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.20);backdrop-filter:blur(14px)}.awardSectionTitle{margin:0 0 12px;color:#f8fbff;font-size:18px}.podiumStage{height:338px;display:grid;grid-template-columns:1fr 1.08fr 1fr;gap:12px;align-items:end;padding:8px 6px 0;position:relative}.podiumStage::before{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;border-radius:28px;background:linear-gradient(180deg,rgba(56,189,248,.07),rgba(15,23,42,.14));border:1px solid rgba(255,255,255,.08)}.podiumSpot{position:relative;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;animation:podiumRise .65s ease-out both}.podiumSpot.rank2{animation-delay:.18s}.podiumSpot.rank1{animation-delay:.02s}.podiumSpot.rank3{animation-delay:.32s}.winnerGlow{position:absolute;top:-16px;width:116px;height:116px;border-radius:999px;background:radial-gradient(circle,rgba(255,255,255,.92),rgba(255,255,255,.38) 42%,transparent 72%);filter:blur(2px);animation:glowPulse 1.6s ease-in-out infinite}.winnerConfetti{position:absolute;top:-24px;left:50%;width:250px;height:190px;transform:translateX(-50%);pointer-events:none;overflow:visible;z-index:3}.confettiPiece{position:absolute;width:10px;height:16px;border-radius:2px;opacity:0;transform-origin:center;animation:confettiScatter 2.8s ease-in-out infinite;box-shadow:0 2px 8px rgba(0,0,0,.12);left:var(--sx);top:var(--sy)}.confettiPiece:nth-child(1){background:#fbbf24;animation-delay:0s;--sx:10%;--sy:40%;--dx:-8px;--dy:44px;--rot:-200deg}.confettiPiece:nth-child(2){background:#38bdf8;animation-delay:.16s;--sx:22%;--sy:18%;--dx:-12px;--dy:52px;--rot:170deg}.confettiPiece:nth-child(3){background:#f43f5e;animation-delay:.42s;--sx:34%;--sy:34%;--dx:10px;--dy:42px;--rot:-240deg}.confettiPiece:nth-child(4){background:#22c55e;animation-delay:.08s;--sx:18%;--sy:62%;--dx:-14px;--dy:36px;--rot:210deg}.confettiPiece:nth-child(5){background:#a855f7;animation-delay:.34s;--sx:42%;--sy:8%;--dx:8px;--dy:56px;--rot:-180deg}.confettiPiece:nth-child(6){background:#fb923c;animation-delay:.12s;--sx:58%;--sy:14%;--dx:14px;--dy:54px;--rot:250deg}.confettiPiece:nth-child(7){background:#eab308;animation-delay:.28s;--sx:70%;--sy:40%;--dx:10px;--dy:42px;--rot:-150deg}.confettiPiece:nth-child(8){background:#ec4899;animation-delay:.52s;--sx:82%;--sy:22%;--dx:16px;--dy:58px;--rot:165deg}.confettiPiece:nth-child(9){background:#06b6d4;animation-delay:.68s;--sx:66%;--sy:62%;--dx:-8px;--dy:32px;--rot:190deg}.confettiPiece:nth-child(10){background:#84cc16;animation-delay:.84s;--sx:88%;--sy:54%;--dx:6px;--dy:48px;--rot:-200deg}.confettiPiece:nth-child(11){background:#60a5fa;animation-delay:.46s;--sx:50%;--sy:0%;--dx:-6px;--dy:60px;--rot:220deg}.confettiPiece:nth-child(12){background:#f97316;animation-delay:.72s;--sx:4%;--sy:8%;--dx:10px;--dy:52px;--rot:-170deg}.podiumAvatar{width:74px;height:74px;object-fit:cover;border-radius:22px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);box-shadow:0 16px 34px rgba(0,0,0,.24);z-index:1}.rank1 .podiumAvatar{width:98px;height:98px;border-radius:28px;box-shadow:0 20px 48px rgba(250,204,21,.22),0 0 0 7px rgba(250,204,21,.10)}.medalBadge{margin-top:8px;padding:6px 11px;border-radius:999px;font-weight:1000;color:#0f172a;background:#e5e7eb}.rank1 .medalBadge{background:linear-gradient(135deg,#fde68a,#f59e0b)}.rank2 .medalBadge{background:linear-gradient(135deg,#f8fafc,#94a3b8)}.rank3 .medalBadge{background:linear-gradient(135deg,#fdba74,#c2410c);color:#fff}.podiumName{margin-top:7px;font-size:clamp(16px,2vw,21px);font-weight:1000;color:#fff;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.podiumMeta{margin-top:3px;color:#aecaec;font-size:12px;font-weight:800;text-align:center}.podiumScore{margin-top:5px;font-size:22px;font-weight:1000;color:#38bdf8}.rank1 .podiumScore{font-size:28px;color:#fbbf24}.podiumBase{width:100%;border-radius:18px 18px 10px 10px;margin-top:10px;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:1000;color:rgba(255,255,255,.92);text-shadow:0 8px 20px rgba(0,0,0,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.20),0 14px 34px rgba(0,0,0,.20)}.rank1 .podiumBase{height:112px;background:linear-gradient(180deg,#fbbf24,#d97706)}.rank2 .podiumBase{height:86px;background:linear-gradient(180deg,#cbd5e1,#64748b)}.rank3 .podiumBase{height:70px;background:linear-gradient(180deg,#fb923c,#9a3412)}.teamAwardBanner{display:flex;gap:14px;align-items:center;padding:16px;border-radius:22px;background:linear-gradient(135deg,rgba(34,211,238,.18),rgba(99,102,241,.22));border:1px solid rgba(125,211,252,.30);margin-bottom:12px;animation:slideInRight .55s ease-out}.teamAwardIcon{font-size:38px}.teamAwardText strong{display:block;font-size:24px;color:#fff}.mvpGrid{display:grid;grid-template-columns:1fr;gap:10px}.mvpCard{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);animation:slideInRight .55s ease-out both}.mvpCard:nth-child(2){animation-delay:.08s}.mvpCard:nth-child(3){animation-delay:.16s}.mvpIcon{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(56,189,248,.25),rgba(139,92,246,.20));font-size:24px}.mvpText{min-width:0}.mvpText b{display:block;color:#fff;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mvpText span{display:block;color:#aecaec;font-size:12px;margin-top:3px}.fullRankList{max-height:250px;overflow:auto;padding-right:4px}.awardLogList{max-height:170px;overflow:auto;padding-right:4px}.awardFooter{display:flex;justify-content:center;margin-top:14px}.emptyPodium{height:220px;display:flex;align-items:center;justify-content:center;color:#aecaec;text-align:center;border:1px dashed rgba(255,255,255,.15);border-radius:20px}
-/* Award podium character: background-free, uses each student's selected color */
-.podiumCharacter{width:86px;height:86px;border-radius:24px;background:linear-gradient(145deg,var(--pc-light),var(--pc));border:7px solid var(--pc-dark);box-shadow:0 18px 38px rgba(0,0,0,.24),inset 7px 7px 0 rgba(255,255,255,.18),inset -9px -9px 0 rgba(0,0,0,.10);position:relative;z-index:1;overflow:hidden;animation:mascotFloat 2.4s ease-in-out infinite}
-.rank1 .podiumCharacter{width:114px;height:114px;border-radius:30px;border-width:8px;box-shadow:0 22px 54px rgba(250,204,21,.24),0 0 0 8px rgba(250,204,21,.10),inset 8px 8px 0 rgba(255,255,255,.20),inset -12px -12px 0 rgba(0,0,0,.12)}
-.podiumCharacterImg{width:100%;height:100%;object-fit:contain;display:block}.pcGloss,.pcEye{display:none!important}
-.pcGloss{position:absolute;left:10%;top:9%;right:11%;height:28%;border-radius:20px 20px 12px 12px;background:linear-gradient(135deg,rgba(255,255,255,.32),rgba(255,255,255,.04));pointer-events:none}
-.pcGloss::after{content:"";position:absolute;right:0;top:0;width:18px;height:18px;background:rgba(255,255,255,.22);clip-path:polygon(100% 0,0 0,100% 100%)}
-.pcEye{position:absolute;top:42%;width:28%;height:18%;background:#050505;border-radius:8px;box-shadow:inset 0 -2px 0 rgba(255,255,255,.04)}
-.pcEyeLeft{left:23%}.pcEyeRight{right:23%}
-.pcEye span{position:absolute;left:13%;top:13%;width:20%;height:34%;background:rgba(255,255,255,.92);border-radius:999px}
-.rank1 .pcEye{border-radius:10px}
-
-.fullRankList .rankItem{
-  padding-left:14px!important;
-  padding-right:14px!important;
-  gap:18px!important;
-}
-.fullRankList .rankItem strong{
-  margin-left:16px;
-  padding-right:4px;
-}
-
-
-.topRoomTitle,.teacherRoomTitle{
-  color:#fde047!important;
-  font-size:34px!important;
-  font-weight:1000!important;
-  text-shadow:0 3px 14px rgba(250,204,21,.55),0 0 24px rgba(250,204,21,.38)!important;
-  letter-spacing:.9px!important;
-}
-
-@media (max-width:880px){.awardHeader{grid-template-columns:1fr}.brandMascotWrap:last-child{display:none}.awardGrid{grid-template-columns:1fr}.podiumStage{height:auto;grid-template-columns:1fr}.podiumStage::before{display:none}.podiumBase{height:54px!important}.podiumSpot{margin-bottom:10px}.winnerConfetti{width:190px;height:150px;top:-12px}}@keyframes awardFadeIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@keyframes awardTitlePop{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:scale(1)}}@keyframes mascotFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}@keyframes podiumRise{from{opacity:0;transform:translateY(60px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes glowPulse{0%,100%{opacity:.72;transform:scale(.94)}50%{opacity:1;transform:scale(1.08)}}@keyframes confettiScatter{0%{opacity:0;transform:translate(0,0) rotate(0deg) scale(.5)}10%{opacity:1}78%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(1)}}@keyframes slideInRight{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
-
-@media(max-width:1180px){html,body{overflow:auto}#gameScreen{grid-template-columns:1fr;height:auto;overflow:auto}.studentMain{min-height:560px}.infoGrid{grid-template-columns:1fr}.row{flex-direction:column}.card{padding:18px}}
-
-
-/* ===== ReMap contrast patch: bright content cards on dark gradient background ===== */
-.card,
-.createCard{
-  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(235,244,255,.95))!important;
-  border:1px solid rgba(148,197,255,.48)!important;
-  color:#10233f!important;
-  box-shadow:0 26px 70px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.95)!important;
-}
-.card::before,
-.createCard::before{
-  background:radial-gradient(circle at 10% 0,rgba(56,189,248,.16),transparent 30%),radial-gradient(circle at 90% 12%,rgba(139,92,246,.12),transparent 30%)!important;
-}
-.card h1,
-.createCard h1{
-  color:#0f2a4d!important;
-}
-.card .mini,
-.createCard .mini,
-.panel .mini,
-.miniCard .mini,
-.helpBox .mini{
-  color:#5b718f!important;
-}
-.panel,
-.infoCard,
-.miniCard,
-.helpBox,
-#questionsList .qitem{
-  background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(225,237,252,.82))!important;
-  border:1px solid rgba(91,141,204,.28)!important;
-  color:#10233f!important;
-  box-shadow:0 14px 34px rgba(15,31,58,.10)!important;
-}
-.panel h3,
-.sectionTitle,
-.mapTitleWrap h3{
-  color:#12315a!important;
-}
-.label,
-.field label,
-.item span:first-child,
-.rankItem span:first-child,
-.battleItem span:first-child,
-.logItem span:first-child{
-  color:#526a8a!important;
-}
-.value,
-.item strong,
-.rankItem strong,
-.battleItem strong,
-.statHero strong,
-.miniCard strong,
-.codeValue{
-  color:#0f2544!important;
-  text-shadow:none!important;
-}
-.item,
-.rankItem,
-.battleItem,
-.logItem{
-  color:#173455!important;
-  border-bottom:1px solid rgba(91,141,204,.18)!important;
-}
-input,
-textarea,
-select{
-  background:rgba(255,255,255,.82)!important;
-  border:1px solid rgba(91,141,204,.35)!important;
-  color:#10233f!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.92)!important;
-}
-input::placeholder,
-textarea::placeholder{
-  color:rgba(82,106,138,.68)!important;
-}
-input:focus,
-textarea:focus,
-select:focus{
-  border-color:rgba(37,99,235,.62)!important;
-  box-shadow:0 0 0 3px rgba(37,99,235,.14), inset 0 1px 0 rgba(255,255,255,.95)!important;
-}
-button.ghost,
-button.soft,
-.modeBtn,
-.mapBtn,
-.teamBtn{
-  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(226,238,255,.86))!important;
-  color:#12315a!important;
-  border:1px solid rgba(91,141,204,.34)!important;
-}
-button.ghost:hover,
-button.soft:hover,
-.modeBtn:hover,
-.mapBtn:hover,
-.teamBtn:hover{
-  filter:brightness(1.02)!important;
-}
-.modeBtn.active,
-.mapBtn.active,
-.teamBtn.active{
-  background:linear-gradient(135deg,#38bdf8,#2563eb 58%,#7c3aed)!important;
-  color:#fff!important;
-  border-color:rgba(37,99,235,.50)!important;
-}
-.badge,
-.codeTag,
-.teamChip{
-  background:rgba(14,116,144,.10)!important;
-  border:1px solid rgba(14,116,144,.22)!important;
-  color:#0f5f78!important;
-}
-.statHero{
-  background:linear-gradient(135deg,rgba(224,242,254,.92),rgba(226,232,255,.90))!important;
-  border:1px solid rgba(91,141,204,.25)!important;
-}
-#mapWrap,
-.mapWrap{
-  background:linear-gradient(180deg,rgba(235,245,255,.88),rgba(213,228,247,.82))!important;
-  border:1px solid rgba(91,141,204,.25)!important;
-}
-#mapWrap::before,
-.mapWrap::before{
-  background:radial-gradient(circle at 50% 50%,rgba(56,189,248,.12),transparent 45%)!important;
-}
-.pillState,
-.teamPill{
-  background:rgba(34,197,94,.12)!important;
-  border:1px solid rgba(34,197,94,.26)!important;
-  color:#15803d!important;
-}
-.submitDone{color:#15803d!important}.submitWait{color:#b91c1c!important}
-.colorBtn{border-color:rgba(15,31,58,.18)!important}
-
-
-/* ===== ReMap hierarchy contrast refinement =====
-   Dark background -> bright main card -> darker section panels -> bright inner cells.
-   This keeps the big container easy to see while restoring clear boundaries inside it. */
-.card,
-.createCard{
-  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(231,241,255,.96))!important;
-  border:1px solid rgba(191,219,254,.72)!important;
-  color:#0f2544!important;
-}
-.panel,
-.helpBox,
-.miniCard,
-.studentMapPanel,
-.mapPanel{
-  background:linear-gradient(145deg,rgba(34,58,92,.94),rgba(19,42,72,.92))!important;
-  border:1px solid rgba(96,165,250,.38)!important;
-  color:#eef7ff!important;
-  box-shadow:0 18px 44px rgba(15,31,58,.20)!important;
-}
-.panel h3,
-.sectionTitle,
-.mapTitleWrap h3{
-  color:#f8fbff!important;
-}
-.panel .mini,
-.helpBox .mini,
-.miniCard .mini,
-.mapTitleWrap .mini{
-  color:#c7d8ee!important;
-}
-.infoCard,
-#questionsList .qitem,
-.item,
-.rankItem,
-.battleItem,
-.logItem,
-.statHero{
-  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(230,241,255,.90))!important;
-  border:1px solid rgba(147,197,253,.46)!important;
-  color:#10233f!important;
-  box-shadow:0 10px 26px rgba(15,31,58,.10)!important;
-}
-.infoGrid .infoCard{
-  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(221,236,255,.92))!important;
-}
-.label,
-.field label,
-.item span:first-child,
-.rankItem span:first-child,
-.battleItem span:first-child,
-.logItem span:first-child{
-  color:#4d6688!important;
-}
-.value,
-.item strong,
-.rankItem strong,
-.battleItem strong,
-.statHero strong,
-.miniCard strong,
-.codeValue{
-  color:#0f2544!important;
-}
-input,
-textarea,
-select{
-  background:rgba(255,255,255,.96)!important;
-  border:1px solid rgba(91,141,204,.42)!important;
-  color:#10233f!important;
-}
-#questionsList .qitem textarea,
-#questionsList .qitem input{
-  background:rgba(255,255,255,.98)!important;
-}
-.teamBtn{
-  color:#fff!important;
-  border:1px solid rgba(255,255,255,.45)!important;
-  text-shadow:0 1px 2px rgba(0,0,0,.28)!important;
-  box-shadow:0 8px 18px rgba(15,31,58,.14)!important;
-}
-.teamBtn.active{
-  color:#fff!important;
-  border-color:rgba(255,255,255,.88)!important;
-  box-shadow:0 14px 28px rgba(15,31,58,.22),0 0 0 3px rgba(255,255,255,.78)!important;
-}
-.team-A{background:#3b82f6!important}.team-B{background:#ef4444!important}.team-C{background:#facc15!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.38)!important}.team-D{background:#22c55e!important}.team-E{background:#64748b!important}
-.modeBtn,
-.mapBtn,
-button.ghost,
-button.soft{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(226,238,255,.88))!important;
-  color:#12315a!important;
-}
-.modeBtn.active,
-.mapBtn.active{
-  background:linear-gradient(135deg,#38bdf8,#2563eb 58%,#7c3aed)!important;
-  color:#fff!important;
-}
-.badge,
-.codeTag,
-.teamChip{
-  background:rgba(219,246,255,.92)!important;
-  border:1px solid rgba(14,116,144,.22)!important;
-  color:#0f5f78!important;
-}
-
-
-
-/* ===== ReMap contrast hierarchy fix v2 =====
-   1) Keep operation dashboard clean/light after room creation.
-   2) Fixed team color chips use real team colors.
-   3) Student team selection keeps its original team color; selection uses border/glow only. */
-#operateScreen .panel,
-#operateScreen .miniCard,
-#operateScreen .mapPanel{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(222,235,252,.90))!important;
-  border:1px solid rgba(147,197,253,.42)!important;
-  color:#10233f!important;
-  box-shadow:0 16px 38px rgba(15,31,58,.16)!important;
-}
-#operateScreen .sectionTitle,
-#operateScreen .mapTitleWrap h3{
-  color:#12315a!important;
-}
-#operateScreen .mini,
-#operateScreen .miniCard .mini,
-#operateScreen .mapTitleWrap .mini{
-  color:#607692!important;
-}
-#operateScreen .miniCard strong,
-#operateScreen .item strong,
-#operateScreen .codeValue{
-  color:#0f2544!important;
-  text-shadow:none!important;
-}
-#operateScreen .item{
-  background:transparent!important;
-  color:#173455!important;
-  border-bottom:1px solid rgba(91,141,204,.18)!important;
-  box-shadow:none!important;
-}
-#operateScreen .item span:first-child{
-  color:#526a8a!important;
-}
-#operateScreen .mapWrap{
-  background:linear-gradient(180deg,rgba(235,245,255,.96),rgba(213,228,247,.90))!important;
-  border:1px solid rgba(91,141,204,.28)!important;
-}
-.teamFixedBox{
-  background:linear-gradient(145deg,rgba(34,58,92,.96),rgba(19,42,72,.94))!important;
-  color:#eef7ff!important;
-}
-.teamFixedBox b{color:#fff!important;}
-.teamLegend .teamChip,
-.teamWrap .teamBtn{
-  color:#fff!important;
-  border:1px solid rgba(255,255,255,.54)!important;
-  text-shadow:0 1px 2px rgba(0,0,0,.34)!important;
-  box-shadow:0 8px 18px rgba(15,31,58,.14)!important;
-}
-.teamLegend .teamChip.team-A,
-.teamWrap .teamBtn.team-A{background:#3b82f6!important;}
-.teamLegend .teamChip.team-B,
-.teamWrap .teamBtn.team-B{background:#ef4444!important;}
-.teamLegend .teamChip.team-C,
-.teamWrap .teamBtn.team-C{background:#facc15!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)!important;}
-.teamLegend .teamChip.team-D,
-.teamWrap .teamBtn.team-D{background:#22c55e!important;}
-.teamLegend .teamChip.team-E,
-.teamWrap .teamBtn.team-E{background:#64748b!important;}
-.teamWrap .teamBtn.active{
-  color:#fff!important;
-  border-color:rgba(255,255,255,.96)!important;
-  outline:3px solid rgba(255,255,255,.82)!important;
-  outline-offset:2px!important;
-  box-shadow:0 12px 24px rgba(15,31,58,.22)!important;
-  transform:none!important;
-}
-.teamWrap .teamBtn:hover{
-  filter:brightness(1.05)!important;
-}
-
-
-/* ===== ReMap student clean light dashboard patch =====
-   Match the student running screen to the teacher operation screen:
-   dark navy background + clean bright cards + centered bright map. */
-#gameScreen .panel,
-#gameScreen .studentMapPanel{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(222,235,252,.90))!important;
-  border:1px solid rgba(147,197,253,.42)!important;
-  color:#10233f!important;
-  box-shadow:0 16px 38px rgba(15,31,58,.16)!important;
-  backdrop-filter:none!important;
-}
-#gameScreen .panel h3,
-#gameScreen .mapTitleWrap h3{
-  color:#12315a!important;
-}
-#gameScreen .mini,
-#gameScreen .mapTitleWrap .mini{
-  color:#607692!important;
-}
-#gameScreen #mapWrap{
-  background:linear-gradient(180deg,rgba(235,245,255,.96),rgba(213,228,247,.90))!important;
-  border:1px solid rgba(91,141,204,.28)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.80)!important;
-}
-#gameScreen #mapWrap::before{
-  background:radial-gradient(circle at 50% 50%,rgba(56,189,248,.10),transparent 45%)!important;
-}
-#gameScreen canvas{
-  border:2px solid rgba(125,211,252,.48)!important;
-  background:#d5e4f7!important;
-  box-shadow:0 26px 60px rgba(15,31,58,.20),0 0 0 8px rgba(255,255,255,.30)!important;
-}
-#gameScreen .rankItem,
-#gameScreen .battleItem,
-#gameScreen .logItem,
-#gameScreen .statHero{
-  background:transparent!important;
-  border-bottom:1px solid rgba(91,141,204,.18)!important;
-  color:#173455!important;
-  box-shadow:none!important;
-}
-#gameScreen .rankItem span:first-child,
-#gameScreen .battleItem span:first-child,
-#gameScreen .logItem span:first-child,
-#gameScreen .label{
-  color:#526a8a!important;
-}
-#gameScreen .rankItem strong,
-#gameScreen .battleItem strong,
-#gameScreen .statHero strong,
-#gameScreen .value{
-  color:#0f2544!important;
-  text-shadow:none!important;
-}
-#gameScreen .teamPill{
-  background:rgba(34,197,94,.12)!important;
-  border:1px solid rgba(34,197,94,.26)!important;
-  color:#15803d!important;
-}
-#gameScreen button.ghost{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(226,238,255,.88))!important;
-  color:#12315a!important;
-  border:1px solid rgba(91,141,204,.34)!important;
-  box-shadow:none!important;
-}
-
-.teacherAwardModal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(2,8,23,.72);backdrop-filter:blur(10px)}
-.teacherAwardModal.show{display:flex}
-.teacherAwardCard{position:relative;width:min(980px,96vw);max-height:92vh;overflow:auto;padding:24px;border-radius:28px;background:linear-gradient(145deg,#eaf7ff,#eef2ff 56%,#dcecff);border:1px solid rgba(125,211,252,.42);box-shadow:0 30px 90px rgba(0,0,0,.38);color:#0f2545}
-.teacherAwardClose{position:absolute;right:16px;top:14px;width:38px;height:38px;border-radius:999px;background:#0f2545!important;color:#fff!important;padding:0;font-size:24px;line-height:1;box-shadow:none!important}
-.teacherAwardCard h1{margin:8px 0 4px;text-align:center;color:#0f2545;font-size:38px}
-.teacherAwardBody{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr);gap:14px;margin-top:16px}
-.teacherAwardPanel{background:linear-gradient(180deg,#10223c,#07182d);color:#eef7ff;border-radius:20px;padding:16px;border:1px solid rgba(191,219,254,.25);box-shadow:0 16px 38px rgba(15,31,58,.22)}
-.teacherAwardPanel h3{margin:0 0 12px;color:#fff}
-.teacherPodiumList{display:grid;grid-template-columns:1fr;gap:10px}
-.teacherPodiumItem{display:grid;grid-template-columns:54px minmax(0,1fr) 70px;align-items:center;gap:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
-.teacherPodiumItem.rank1{background:linear-gradient(135deg,rgba(251,191,36,.28),rgba(255,255,255,.08));border-color:rgba(251,191,36,.45)}
-.teacherPodiumItem img{width:44px;height:44px;object-fit:contain}.teacherPodiumItem b{display:block;color:#fff;font-size:18px}.teacherPodiumItem span{color:#c7d9f2;font-size:12px}.teacherPodiumItem strong{text-align:right;color:#fbbf24;font-size:20px}.teacherAwardList{display:grid;gap:8px}.teacherAwardList .item{color:#eef7ff}.teacherAwardLog{max-height:190px;overflow:auto}
-@media(max-width:720px){.teacherAwardBody{grid-template-columns:1fr}.teacherAwardCard{padding:18px}.teacherAwardCard h1{font-size:28px}}
-
-
-
-/* ===== Final ceremony readability + mascot image patch ===== */
-#endScreen{
-  background:linear-gradient(135deg,#eef7ff 0%,#f8fbff 45%,#e7efff 100%)!important;
-  padding:10px!important;
-  overflow:auto!important;
-}
-#endScreen .awardShell{
-  width:min(1280px,98vw)!important;
-  min-height:calc(100vh - 20px)!important;
-  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(232,242,255,.96))!important;
-  border:2px solid rgba(15,31,58,.85)!important;
-  border-radius:26px!important;
-  color:#0f172a!important;
-  padding:18px 24px 20px!important;
-  box-shadow:0 24px 70px rgba(15,31,58,.22), inset 0 1px 0 rgba(255,255,255,.98)!important;
-}
-#endScreen .awardShell::before{
-  background:radial-gradient(circle at 18% 0,rgba(56,189,248,.13),transparent 30%),radial-gradient(circle at 82% 3%,rgba(99,102,241,.12),transparent 28%)!important;
-}
-#endScreen .awardHeader{
-  grid-template-columns:150px 1fr 150px!important;
-  align-items:center!important;
-  margin-bottom:12px!important;
-}
-#endScreen .brandMascot{
-  width:120px!important;
-  height:120px!important;
-  object-fit:contain!important;
-  border-radius:0!important;
-  border:0!important;
-  background:transparent!important;
-  box-shadow:none!important;
-  filter:drop-shadow(0 14px 22px rgba(15,31,58,.30)) drop-shadow(0 0 8px rgba(56,189,248,.18))!important;
-  animation:mascotFloat 2.4s ease-in-out infinite!important;
-}
-#endScreen .awardKicker{
-  background:linear-gradient(180deg,#13233f,#061326)!important;
-  border:2px solid #fbbf24!important;
-  color:#ffd84d!important;
-  box-shadow:0 8px 18px rgba(15,31,58,.18)!important;
-  font-size:15px!important;
-  letter-spacing:.3px!important;
-  padding:8px 22px!important;
-}
-#endScreen .awardMainTitle{
-  color:#071b33!important;
-  background:none!important;
-  -webkit-background-clip:initial!important;
-  text-shadow:0 4px 0 rgba(255,255,255,.55),0 16px 34px rgba(15,31,58,.16)!important;
-}
-#endScreen .awardSubtitle{color:#263b59!important;font-weight:900!important;}
-#endScreen .teamAwardBanner{
-  background:linear-gradient(135deg,rgba(191,226,255,.96),rgba(202,214,255,.92))!important;
-  border:1px solid rgba(96,165,250,.42)!important;
-  color:#0f172a!important;
-}
-#endScreen .teamAwardText strong,
-#endScreen .teamAwardText span,
-#endScreen .teamAwardText .mini{color:#0f172a!important;}
-#endScreen .awardGrid{grid-template-columns:minmax(0,1.7fr) minmax(330px,.9fr)!important;gap:18px!important;}
-#endScreen .awardCard{
-  background:linear-gradient(145deg,#14243d,#071a31)!important;
-  border:1px solid rgba(191,219,254,.28)!important;
-  color:#f8fbff!important;
-  box-shadow:0 18px 46px rgba(15,31,58,.24)!important;
-}
-#endScreen .awardSectionTitle{color:#ffffff!important;font-weight:1000!important;}
-#endScreen .podiumStage{height:440px!important;}
-#endScreen .podiumStage::before{
-  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.05))!important;
-  border:1px solid rgba(255,255,255,.14)!important;
-}
-#endScreen .podiumCharacter{
-  background:transparent!important;
-  border:0!important;
-  overflow:visible!important;
-  box-shadow:none!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  width:90px!important;
-  height:90px!important;
-}
-#endScreen .rank1 .podiumCharacter{
-  background:transparent!important;
-  border:0!important;
-  box-shadow:none!important;
-  width:120px!important;
-  height:120px!important;
-}
-#endScreen .podiumCharacterImg{
-  width:100%!important;
-  height:100%!important;
-  object-fit:contain!important;
-  display:block!important;
-  filter:drop-shadow(0 14px 24px rgba(0,0,0,.32)) drop-shadow(0 0 6px rgba(56,189,248,.14))!important;
-}
-#endScreen .rank1 .podiumCharacterImg{
-  filter:drop-shadow(0 20px 38px rgba(250,204,21,.38)) drop-shadow(0 0 16px rgba(250,204,21,.28)) drop-shadow(0 14px 24px rgba(0,0,0,.28))!important;
-}
-#endScreen .podiumName,
-#endScreen .podiumScore,
-#endScreen .mvpText b,
-#endScreen .mvpText span,
-#endScreen .rankItem,
-#endScreen .rankItem span,
-#endScreen .rankItem strong,
-#endScreen .logItem,
-#endScreen .logItem span,
-#endScreen .mini{
-  color:#ffffff!important;
-}
-#endScreen .podiumMeta{color:#dbeafe!important;}
-#endScreen .rank1 .podiumScore{color:#fbbf24!important;}
-#endScreen .medalBadge{color:#111827!important;}
-#endScreen .mvpCard,
-#endScreen .rankItem,
-#endScreen .logItem{
-  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.045))!important;
-  border:1px solid rgba(255,255,255,.16)!important;
-  border-radius:16px!important;
-}
-#endScreen .mvpIcon{
-  color:#111827!important;
-  background:linear-gradient(135deg,#dbeafe,#93c5fd)!important;
-  border:1px solid rgba(255,255,255,.55)!important;
-}
-#endScreen .podiumBase{color:#ffffff!important;}
-@media (max-width:880px){#endScreen .awardHeader{grid-template-columns:1fr!important}#endScreen .brandMascotWrap:last-child{display:none!important}#endScreen .podiumStage{height:auto!important}}
-
-
-/* 24-color personal palette: 4 rows x 6 columns - fit inside room info panel */
-.colorWrap{
-  display:grid!important;
-  grid-template-columns:repeat(6, minmax(0, 1fr))!important;
-  grid-auto-rows:42px!important;
-  gap:8px 6px!important;
-  align-items:center!important;
-  justify-items:center!important;
-  align-content:start!important;
-  width:100%!important;
-  max-width:100%!important;
-  box-sizing:border-box!important;
-  margin-top:10px!important;
-  overflow:visible!important;
-}
-.colorBtn{
-  width:28px!important;
-  height:28px!important;
-  min-width:28px!important;
-  min-height:28px!important;
-  padding:0!important;
-  border-radius:999px!important;
-  border:2px solid rgba(255,255,255,.78)!important;
-  box-shadow:0 4px 10px rgba(15,31,58,.18)!important;
-}
-.colorBtn[style*="#ffffff"]{
-  border-color:rgba(15,23,42,.65)!important;
-}
-.colorBtn[style*="#111827"]{
-  border-color:rgba(255,255,255,.9)!important;
-}
-
-
-.colorBtn.active{
-  outline:3px solid rgba(125,211,252,.9)!important;
-  outline-offset:3px!important;
-}
-
-
-.colorHelp{font-size:16px!important;font-weight:800!important;color:#e4efff!important;line-height:1.35;margin:8px 0 10px!important}
-
-.questionChoiceRow{display:flex;gap:8px;align-items:center;margin-top:8px}
-.choiceBadge{display:inline-flex;align-items:center;justify-content:center;width:38px;height:34px;min-width:38px;border-radius:999px;background:linear-gradient(180deg,#e0faff,#caf4ff);border:1px solid rgba(34,211,238,.36);color:#115e75;font-weight:1000;font-size:20px;line-height:1;box-shadow:0 4px 10px rgba(15,31,58,.08)}
-.answerRadioLabel{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-weight:800;color:#183153;line-height:1;border:none!important;background:transparent!important;box-shadow:none!important;text-decoration:none!important}
-.answerRadioLabel input[type='radio']{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border-radius:999px;border:2px solid #7b8798;background:#ffffff;display:inline-block;position:relative;box-shadow:none;outline:none;vertical-align:middle;flex:0 0 auto}
-.answerRadioLabel input[type='radio']:checked{border-color:#0ea5e9;background:#ffffff}
-.answerRadioLabel input[type='radio']::after{content:'';position:absolute;top:50%;left:50%;width:8px;height:8px;border-radius:999px;background:transparent;transform:translate(-50%,-50%)}
-.answerRadioLabel input[type='radio']:checked::after{background:#0ea5e9}
-.answerRadioLabel span{display:inline-block}
-
-
-/* ===== Student mobile prep screen fix =====
-   Galaxy / phone browsers were rendering the desktop prep card too wide.
-   Keep PC layout, but make the student join/prep flow responsive first. */
-@media (pointer:coarse), (max-width:900px){
-  html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important;}
-  body{min-height:100dvh!important;overflow:hidden!important;}
-  .topbar{height:56px!important;padding:0 max(10px, env(safe-area-inset-left)) 0 10px!important;gap:8px!important;}
-  .brand{font-size:18px!important;flex:0 0 auto!important;}
-  .roomTitle{font-size:clamp(18px,5vw,28px)!important;width:46vw!important;max-width:46vw!important;letter-spacing:0!important;line-height:1.05!important;}
-  .statusBadge{max-width:34vw!important;padding:6px 8px!important;font-size:10px!important;gap:5px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
-  .statusBadge::before{width:7px!important;height:7px!important;flex:0 0 auto!important;}
-  body.show-top-leave .topLeaveBtn{display:inline-flex!important;flex:0 0 auto!important;}
-
-  #joinScreen,#prepScreen{width:100vw!important;height:calc(100dvh - 56px)!important;min-height:calc(100dvh - 56px)!important;max-width:100vw!important;padding:12px!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;align-items:flex-start!important;justify-content:center!important;}
-  #joinScreen{align-items:center!important;}
-  #joinScreen .card,#prepScreen .card{width:100%!important;max-width:100%!important;border-radius:22px!important;padding:18px!important;overflow:visible!important;}
-  #prepScreen .card h1{font-size:clamp(30px,8vw,44px)!important;line-height:1.12!important;margin:0 0 10px!important;padding-top:0!important;}
-  #prepScreen .card > .mini{font-size:13px!important;line-height:1.5!important;}
-
-  #prepScreen .prepLayout{display:grid!important;grid-template-columns:1fr!important;gap:14px!important;margin-top:14px!important;align-items:start!important;flex-direction:unset!important;}
-  #prepScreen .prepInfoPanel,#prepScreen .prepQuestionPanel{width:100%!important;min-width:0!important;max-width:100%!important;padding:14px!important;border-radius:20px!important;margin:0!important;}
-  #prepScreen .panelTitle,#prepScreen .prepQuestionPanel > div:first-child{gap:10px!important;}
-  #prepScreen .panel h3{font-size:19px!important;margin-bottom:10px!important;}
-  #prepScreen .infoGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
-  #prepScreen .infoCard{min-width:0!important;padding:10px!important;border-radius:16px!important;}
-  #prepScreen .label{font-size:12px!important;line-height:1.25!important;}
-  #prepScreen .value{font-size:18px!important;line-height:1.22!important;overflow-wrap:anywhere!important;word-break:keep-all!important;}
-  #prepScreen #infoTitle{font-size:16px!important;}
-  #prepScreen #infoNickname{font-size:18px!important;}
-
-  #prepScreen .colorHelp{font-size:14px!important;margin:10px 0 8px!important;}
-  #prepScreen .colorWrap{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:38px!important;gap:8px 5px!important;width:100%!important;max-width:100%!important;}
-  #prepScreen .colorBtn{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;}
-  #prepScreen .teamWrap{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
-  #prepScreen .teamBtn{width:100%!important;text-align:center!important;}
-
-  #prepScreen #questionsList{max-height:none!important;overflow:visible!important;padding-right:0!important;}
-  #prepScreen #questionsList .qitem{padding:12px!important;margin:10px 0!important;border-radius:18px!important;max-width:100%!important;overflow:hidden!important;}
-  #prepScreen #questionsList .qitem textarea,
-  #prepScreen #questionsList .qitem input{width:100%!important;max-width:100%!important;min-width:0!important;}
-  #prepScreen #questionsList .qitem textarea{min-height:82px!important;}
-  #prepScreen .questionChoiceRow{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;gap:8px!important;align-items:center!important;}
-  #prepScreen .questionChoiceRow .badge{white-space:nowrap!important;}
-  #prepScreen .answerRadioLabel{font-size:14px!important;gap:6px!important;white-space:nowrap!important;justify-self:end!important;}
-  #prepScreen .answerRadioLabel input[type='radio']{width:18px!important;height:18px!important;}
-
-  #prepScreen .prepActions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important;margin-top:14px!important;justify-content:stretch!important;}
-  #prepScreen .prepActions button{width:100%!important;min-height:52px!important;}
-}
-@media (orientation:portrait) and (pointer:coarse){
-  body.show-top-leave .statusBadge{display:none!important;}
-  body.show-top-leave .roomTitle{width:42vw!important;max-width:42vw!important;}
-  body.show-top-leave .topLeaveBtn{height:34px!important;padding:0 13px!important;font-size:12px!important;}
-}
-
-@media (max-width:520px){
-  .topbar{height:54px!important;padding:0 8px!important;}
-  .brand{font-size:16px!important;}
-  .roomTitle{width:42vw!important;max-width:42vw!important;font-size:20px!important;}
-  .statusBadge{max-width:31vw!important;font-size:9px!important;padding:5px 7px!important;}
-  #joinScreen,#prepScreen{height:calc(100dvh - 54px)!important;min-height:calc(100dvh - 54px)!important;padding:10px!important;}
-  #joinScreen .card,#prepScreen .card{padding:14px!important;border-radius:20px!important;}
-  #prepScreen .infoGrid{grid-template-columns:1fr!important;}
-  #prepScreen .colorWrap{grid-auto-rows:36px!important;gap:7px 4px!important;}
-  #prepScreen .colorBtn{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;}
-  #prepScreen .questionChoiceRow{grid-template-columns:auto minmax(0,1fr)!important;grid-template-areas:"choice input" "radio radio"!important;}
-  #prepScreen .questionChoiceRow .badge{grid-area:choice!important;}
-  #prepScreen .questionChoiceRow input[data-field='choice']{grid-area:input!important;}
-  #prepScreen .questionChoiceRow .answerRadioLabel{grid-area:radio!important;justify-self:end!important;margin-top:2px!important;}
-  #prepScreen .prepActions{grid-template-columns:1fr!important;}
-}
-
-@media (orientation:landscape) and (pointer:coarse) and (max-height:560px){
-  .topbar{height:52px!important;}
-  .brand{font-size:18px!important;}
-  .roomTitle{font-size:25px!important;width:48vw!important;max-width:48vw!important;}
-  .statusBadge{max-width:28vw!important;font-size:10px!important;}
-  #joinScreen,#prepScreen{height:calc(100dvh - 52px)!important;min-height:calc(100dvh - 52px)!important;padding:10px!important;}
-  #prepScreen .card{padding:16px!important;border-radius:20px!important;}
-  #prepScreen .card h1{font-size:30px!important;margin-bottom:6px!important;}
-  #prepScreen .card > .mini{font-size:13px!important;}
-  #prepScreen .prepLayout{grid-template-columns:minmax(250px,36%) minmax(0,1fr)!important;gap:12px!important;}
-  #prepScreen .prepInfoPanel,#prepScreen .prepQuestionPanel{padding:12px!important;border-radius:18px!important;}
-  #prepScreen .panel h3{font-size:17px!important;margin-bottom:8px!important;}
-  #prepScreen .infoGrid{grid-template-columns:1fr!important;gap:6px!important;}
-  #prepScreen .infoCard{padding:8px 10px!important;border-radius:14px!important;}
-  #prepScreen .label{font-size:11px!important;}
-  #prepScreen .value{font-size:16px!important;}
-  #prepScreen .colorWrap{grid-auto-rows:31px!important;gap:5px!important;}
-  #prepScreen .colorBtn{width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;}
-  #prepScreen #questionsList{max-height:calc(100dvh - 225px)!important;overflow:auto!important;padding-right:4px!important;}
-  #prepScreen #questionsList .qitem{padding:10px!important;margin:8px 0!important;}
-  #prepScreen #questionsList .qitem textarea{min-height:58px!important;}
-  #prepScreen .questionChoiceRow{grid-template-columns:auto minmax(0,1fr) auto!important;gap:7px!important;}
-  #prepScreen .prepActions{position:sticky!important;bottom:0!important;z-index:3!important;background:linear-gradient(180deg,rgba(238,247,255,.88),rgba(238,247,255,.98))!important;border-radius:16px!important;padding:10px 0 0!important;margin-top:10px!important;}
-  #prepScreen .prepActions button{min-height:44px!important;}
-}
-
-
-/* ===== v2.0 Galaxy student compact prep + full-map game patch ===== */
-#touchMovePad{display:none;position:fixed;left:0;top:0;width:132px;height:132px;margin:-66px 0 0 -66px;z-index:40;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;transform:scale(.92);transition:opacity .08s ease,transform .08s ease;}
-#touchMovePad.active{display:block;opacity:1;transform:scale(1);}
-#touchMovePad .joyBase{position:absolute;inset:0;border-radius:999px;background:rgba(8,22,43,.30);border:2px solid rgba(56,189,248,.58);box-shadow:0 16px 36px rgba(0,0,0,.22),inset 0 0 0 10px rgba(125,211,252,.10);backdrop-filter:blur(6px);}
-#touchMovePad .joyKnob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:999px;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.50),rgba(56,189,248,.42) 35%,rgba(37,99,235,.50));border:2px solid rgba(224,242,254,.78);box-shadow:0 10px 24px rgba(15,31,58,.24);transform:translate(0,0);}
-#touchMovePad .joyHint{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:999px;background:rgba(255,255,255,.45);}
-
-@media (pointer:coarse), (max-width:900px){
-  body.remap-game-active{overflow:hidden!important;}
-
-  /* Student game: show the whole map first, not the PC side columns. */
-  #gameScreen{width:100vw!important;max-width:100vw!important;height:calc(100dvh - 54px)!important;min-height:calc(100dvh - 54px)!important;grid-template-columns:1fr!important;grid-template-rows:1fr!important;gap:0!important;padding:6px!important;overflow:hidden!important;}
-  #gameScreen .studentCol{display:none!important;}
-  #gameScreen .studentMain{display:flex!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;overflow:hidden!important;}
-  #gameScreen .studentMapPanel{width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;margin:0!important;padding:8px!important;border-radius:18px!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;}
-  #gameScreen .mapHeader{flex:0 0 auto!important;min-height:32px!important;margin:0 0 6px!important;gap:8px!important;}
-  #gameScreen .mapTitleWrap h3{font-size:18px!important;line-height:1!important;margin:0!important;}
-  #gameScreen .mapTitleWrap .mini{display:none!important;}
-  #gameScreen .teamPill{font-size:11px!important;line-height:1!important;padding:7px 10px!important;white-space:nowrap!important;}
-  #gameScreen #mapWrap{flex:1 1 auto!important;min-height:0!important;width:100%!important;padding:6px!important;border-radius:16px!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;touch-action:none!important;}
-  #gameScreen canvas{display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;border-radius:14px!important;border-width:2px!important;box-shadow:0 14px 34px rgba(15,31,58,.24)!important;}
-}
-
-@media (orientation:landscape) and (pointer:coarse){
-  /* Top bar + game fit for phone landscape.
-     Keep the centered REMAP title clear by pinning status right next to the leave button. */
-  .topbar{height:48px!important;padding:0 8px!important;justify-content:flex-start!important;position:relative!important;}
-  .brand{font-size:17px!important;flex:0 0 auto!important;margin-right:auto!important;}
-  .roomTitle{font-size:clamp(20px,4.2vw,30px)!important;width:30vw!important;max-width:30vw!important;z-index:1!important;}
-  .statusBadge{max-width:24vw!important;font-size:9px!important;padding:5px 7px!important;}
-  body.show-top-leave .topLeaveBtn{display:none!important;}
-  body.show-top-leave .statusBadge{display:inline-flex!important;position:absolute!important;right:8px!important;top:50%!important;transform:translateY(-50%)!important;max-width:30vw!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;z-index:7!important;}
-  #gameScreen{height:calc(100dvh - 48px)!important;min-height:calc(100dvh - 48px)!important;padding:5px!important;}
-  #gameScreen .studentMapPanel{padding:7px!important;}
-  #gameScreen .mapHeader{min-height:28px!important;margin-bottom:5px!important;}
-  #gameScreen .mapTitleWrap h3{font-size:17px!important;}
-  #gameScreen #mapWrap{padding:5px!important;}
-  /* Student prep: keep it inside one landscape viewport and give the question editor priority. */
-  #prepScreen{height:calc(100dvh - 48px)!important;min-height:calc(100dvh - 48px)!important;padding:8px!important;overflow:hidden!important;align-items:stretch!important;justify-content:center!important;}
-  #prepScreen .card{height:100%!important;max-height:100%!important;width:100%!important;max-width:100%!important;padding:12px!important;border-radius:18px!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;}
-  #prepScreen .card h1{display:none!important;}
-  #prepScreen .card > .mini{display:none!important;}
-  #prepScreen .prepLayout{flex:1 1 auto!important;min-height:0!important;display:grid!important;grid-template-columns:minmax(210px,31%) minmax(0,1fr)!important;gap:10px!important;margin-top:0!important;overflow:hidden!important;align-items:stretch!important;}
-  #prepScreen .prepInfoPanel,#prepScreen .prepQuestionPanel{height:100%!important;min-height:0!important;max-height:100%!important;margin:0!important;padding:10px!important;border-radius:17px!important;overflow:hidden!important;}
-  #prepScreen .prepInfoPanel{display:flex!important;flex-direction:column!important;}
-  #prepScreen .prepQuestionPanel{display:flex!important;flex-direction:column!important;}
-  #prepScreen .prepQuestionPanel > div:first-child{flex:0 0 auto!important;}
-  #prepScreen .prepQuestionPanel > .mini{display:none!important;}
-  #prepScreen .panel h3{font-size:17px!important;margin:0 0 6px!important;}
-  #prepScreen .infoGrid{grid-template-columns:1fr!important;gap:5px!important;overflow:auto!important;min-height:0!important;}
-  #prepScreen .infoCard{padding:7px 9px!important;border-radius:13px!important;}
-  #prepScreen .label{font-size:10px!important;margin-bottom:2px!important;}
-  #prepScreen .value{font-size:14px!important;line-height:1.15!important;}
-  #prepScreen #infoTitle,#prepScreen #infoNickname{font-size:14px!important;}
-  #prepScreen #teamSection{margin-top:6px!important;}
-  #prepScreen #colorHelp{display:none!important;}
-  #prepScreen .colorWrap{flex:0 0 auto!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:27px!important;gap:4px!important;margin-top:6px!important;}
-  #prepScreen .colorBtn{width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;}
-  #prepScreen #questionsList{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:auto!important;padding:0 4px 0 0!important;}
-  #prepScreen #questionsList .qitem{margin:0!important;padding:10px!important;border-radius:16px!important;min-height:100%!important;display:flex!important;flex-direction:column!important;gap:6px!important;}
-  #prepScreen #questionsList .qitem textarea{min-height:84px!important;font-size:19px!important;line-height:1.35!important;margin-top:4px!important;resize:none!important;}
-  #prepScreen .questionChoiceRow{display:grid!important;grid-template-columns:54px minmax(0,1fr) 54px!important;gap:6px!important;margin-top:2px!important;align-items:center!important;}
-  #prepScreen .questionChoiceRow .badge{font-size:11px!important;padding:6px 5px!important;text-align:center!important;}
-  #prepScreen .questionChoiceRow input[data-field='choice']{height:39px!important;font-size:17px!important;padding:7px 9px!important;}
-  #prepScreen .answerRadioLabel{font-size:12px!important;gap:4px!important;justify-self:end!important;}
-  #prepScreen .answerRadioLabel input[type='radio']{width:17px!important;height:17px!important;}
-  #prepScreen .prepActions{flex:0 0 auto!important;position:static!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin-top:8px!important;padding:0!important;background:transparent!important;border-radius:0!important;}
-  #prepScreen .prepActions button{min-height:42px!important;height:42px!important;font-size:16px!important;}
-}
-
-@media (orientation:portrait) and (pointer:coarse){
-  /* Portrait phones: larger question editor without horizontal layout. */
-  #prepScreen .prepQuestionPanel{padding:14px!important;}
-  #prepScreen #questionsList .qitem textarea{min-height:120px!important;font-size:18px!important;}
-  #prepScreen .questionChoiceRow input[data-field='choice']{min-height:44px!important;font-size:16px!important;}
-}
-
-
-/* ===== v2.2 mobile landscape side information panels =====
-   Keep the mobile map centered, but reuse the desktop side information in the
-   empty left/right spaces on phone landscape screens. */
-@media (orientation:landscape) and (pointer:coarse){
-  #gameScreen{
-    grid-template-columns:clamp(118px,17vw,178px) minmax(0,1fr) clamp(118px,17vw,178px)!important;
-    grid-template-rows:1fr!important;
-    gap:6px!important;
-    padding:5px!important;
-  }
-  #gameScreen .studentCol{
-    display:flex!important;
-    flex-direction:column!important;
-    min-width:0!important;
-    min-height:0!important;
-    width:auto!important;
-    height:100%!important;
-    overflow:hidden!important;
-    padding:0!important;
-    gap:6px!important;
-  }
-  #gameScreen .studentMain{
-    min-width:0!important;
-    min-height:0!important;
-    height:100%!important;
-    overflow:hidden!important;
-  }
-  #gameScreen .studentMapPanel{
-    padding:7px!important;
-  }
-  #gameScreen .panel{
-    margin:0!important;
-    padding:8px!important;
-    border-radius:14px!important;
-    overflow:hidden!important;
-  }
-  #gameScreen .panel h3{
-    font-size:12px!important;
-    line-height:1.1!important;
-    margin:0 0 5px!important;
-    white-space:nowrap!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-  }
-  #studentLeft .panel:nth-of-type(1){flex:1 1 48%!important;min-height:0!important;}
-  #studentLeft .panel:nth-of-type(2){flex:0 1 26%!important;min-height:54px!important;}
-  #studentLeft .leaveWrap{flex:0 0 38px!important;padding:0!important;}
-  #studentLeft #leaveBtn{height:38px!important;min-height:38px!important;font-size:13px!important;border-radius:12px!important;}
-  #studentRight .panel:nth-of-type(1){flex:0 1 32%!important;min-height:72px!important;}
-  #studentRight .panel:nth-of-type(2){flex:0 1 22%!important;min-height:52px!important;}
-  #studentRight .panel:nth-of-type(3){flex:1 1 auto!important;min-height:0!important;}
-  #topInfo,
-  #rankingList,
-  #teamRankingList,
-  #battleList,
-  #logList{
-    min-height:0!important;
-    max-height:100%!important;
-    overflow:auto!important;
-    -webkit-overflow-scrolling:touch!important;
-    scrollbar-width:none!important;
-  }
-  #topInfo::-webkit-scrollbar,
-  #rankingList::-webkit-scrollbar,
-  #teamRankingList::-webkit-scrollbar,
-  #battleList::-webkit-scrollbar,
-  #logList::-webkit-scrollbar{display:none!important;}
-  #gameScreen .statHero{
-    padding:6px 7px!important;
-    border-radius:11px!important;
-    margin-bottom:4px!important;
-  }
-  #gameScreen .statHero .mini{font-size:9px!important;line-height:1.15!important;}
-  #gameScreen .statHero strong{font-size:12px!important;line-height:1.15!important;margin-top:2px!important;}
-  #gameScreen .rankItem,
-  #gameScreen .battleItem,
-  #gameScreen .logItem{
-    gap:5px!important;
-    padding:4px 0!important;
-    font-size:10px!important;
-    line-height:1.2!important;
-  }
-  #gameScreen .rankItem span,
-  #gameScreen .battleItem span,
-  #gameScreen .logItem span{
-    min-width:0!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-  }
-  #gameScreen .rankItem span:first-child,
-  #gameScreen .battleItem span:first-child,
-  #gameScreen .logItem span:first-child{white-space:nowrap!important;}
-  #gameScreen .rankItem strong,
-  #gameScreen .battleItem strong{font-size:10px!important;white-space:nowrap!important;}
-  #gameScreen .mapHeader{min-height:27px!important;margin-bottom:5px!important;}
-  #gameScreen .mapTitleWrap h3{font-size:16px!important;}
-  #gameScreen .teamPill{font-size:10px!important;padding:6px 9px!important;}
-  #gameScreen #mapWrap{padding:5px!important;}
-  #touchMovePad{width:118px!important;height:118px!important;margin:-59px 0 0 -59px!important;}
-  #touchMovePad .joyKnob{width:52px!important;height:52px!important;margin:-26px 0 0 -26px!important;}
-}
-
-@media (orientation:portrait) and (pointer:coarse){
-  /* Portrait stays focused on the map; side panels remain hidden to avoid crowding. */
-  #gameScreen .studentCol{display:none!important;}
-}
-
-
-
-/* ===== v2.3 mobile landscape cleanup =====
-   Left side is a touch-only joystick zone again. Right side keeps rankings and
-   uses the former event-log area for the leave button. */
-@media (orientation:landscape) and (pointer:coarse){
-  #gameScreen{
-    grid-template-columns:clamp(102px,15vw,166px) minmax(0,1fr) clamp(118px,16vw,174px)!important;
-    gap:6px!important;
-  }
-  #studentLeft{
-    display:block!important;
-    min-width:0!important;
-    min-height:0!important;
-    overflow:visible!important;
-    padding:0!important;
-    pointer-events:none!important;
-    background:transparent!important;
-  }
-  #studentLeft > .panel,
-  #studentLeft > .leaveWrap{
-    display:none!important;
-  }
-  #studentRight{
-    display:flex!important;
-    flex-direction:column!important;
-    gap:6px!important;
-    min-width:0!important;
-    min-height:0!important;
-    overflow:hidden!important;
-    padding:0!important;
-  }
-  #studentRight .panel:nth-of-type(1){flex:1 1 42%!important;min-height:84px!important;}
-  #studentRight .panel:nth-of-type(2){flex:0 1 30%!important;min-height:62px!important;}
-  #studentRight .panel:nth-of-type(3){display:none!important;}
-  #studentRight .leaveWrap.mobileLeaveDock{
-    display:block!important;
-    flex:0 0 42px!important;
-    min-height:42px!important;
-    padding:0!important;
-    margin:0!important;
-  }
-  #studentRight .leaveWrap.mobileLeaveDock #leaveBtn{
-    width:100%!important;
-    height:42px!important;
-    min-height:42px!important;
-    border-radius:14px!important;
-    font-size:14px!important;
-    font-weight:1000!important;
-  }
-  #touchMovePad{z-index:55!important;}
-  .mapZoomControls{display:inline-flex!important;}
-}
-
-
-/* ===== v2.4 mobile landscape map-left expansion =====
-   Remove the empty left joystick column. The map now starts at the left edge
-   so the joystick is detected on the actual map/card area instead of a black gutter. */
-@media (orientation:landscape) and (pointer:coarse){
-  #gameScreen{
-    grid-template-columns:minmax(0,1fr) clamp(118px,16vw,174px)!important;
-    grid-template-rows:1fr!important;
-    gap:6px!important;
-    padding:5px 5px 5px 0!important;
-  }
-  #studentLeft{
-    display:none!important;
-  }
-  #studentCenter{
-    grid-column:1!important;
-    min-width:0!important;
-    width:100%!important;
-    height:100%!important;
-  }
-  #studentRight{
-    grid-column:2!important;
-  }
-  #gameScreen .studentMapPanel{
-    border-top-left-radius:0!important;
-    border-bottom-left-radius:0!important;
-    padding-left:7px!important;
-  }
-  #gameScreen #mapWrap{
-    width:100%!important;
-  }
-}
-
-
-
-/* ===== v3.2 mobile portrait answer-label visibility fix =====
-   On narrow phones the generic qitem input width rule could squeeze the radio
-   column, making the word "정답" look clipped. Keep the answer selector compact
-   but give it a real column width in portrait mode. */
-@media (orientation:portrait) and (pointer:coarse){
-  #prepScreen .questionChoiceRow{
-    display:grid!important;
-    grid-template-columns:52px minmax(0,1fr) 74px!important;
-    grid-template-areas:none!important;
-    column-gap:6px!important;
-    row-gap:6px!important;
-    align-items:center!important;
-    width:100%!important;
-  }
-  #prepScreen .questionChoiceRow .badge{
-    grid-area:auto!important;
-    min-width:48px!important;
-    padding:7px 5px!important;
-    text-align:center!important;
-    white-space:nowrap!important;
-  }
-  #prepScreen .questionChoiceRow input[data-field='choice']{
-    grid-area:auto!important;
-    min-width:0!important;
-    width:100%!important;
-    max-width:100%!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel{
-    grid-area:auto!important;
-    justify-self:end!important;
-    justify-content:flex-end!important;
-    width:70px!important;
-    min-width:70px!important;
-    max-width:70px!important;
-    overflow:visible!important;
-    gap:5px!important;
-    font-size:13px!important;
-    white-space:nowrap!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel input[type='radio']{
-    width:18px!important;
-    height:18px!important;
-    min-width:18px!important;
-    max-width:18px!important;
-    flex:0 0 18px!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel span{
-    display:inline-block!important;
-    min-width:28px!important;
-    overflow:visible!important;
-  }
-}
-
-@media (orientation:portrait) and (pointer:coarse) and (max-width:360px){
-  #prepScreen .questionChoiceRow{grid-template-columns:48px minmax(0,1fr) 68px!important;gap:5px!important;}
-  #prepScreen .questionChoiceRow .answerRadioLabel{width:66px!important;min-width:66px!important;max-width:66px!important;font-size:12px!important;gap:4px!important;}
-}
-
-
-/* ===== v3.3 mobile ceremony layout fix =====
-   Phone portrait should read as a simple ranking list: 1st -> 2nd -> 3rd.
-   Hide decorative header mascots because they take too much vertical space. */
-@media (max-width: 640px), (max-width: 880px) and (orientation: portrait){
-  #endScreen{
-    padding:8px 6px 14px!important;
-    height:auto!important;
-    min-height:calc(100vh - 64px)!important;
-    overflow:auto!important;
-  }
-  #endScreen .awardShell{
-    width:calc(100vw - 12px)!important;
-    padding:12px!important;
-    border-radius:18px!important;
-  }
-  #endScreen .awardHeader{
-    display:block!important;
-    grid-template-columns:1fr!important;
-    margin-bottom:8px!important;
-  }
-  #endScreen .awardHeader .brandMascotWrap{
-    display:none!important;
-  }
-  #endScreen .awardKicker{
-    font-size:11px!important;
-    padding:5px 12px!important;
-  }
-  #endScreen .awardMainTitle{
-    font-size:26px!important;
-    line-height:1.08!important;
-    margin:6px 0 1px!important;
-  }
-  #endScreen .awardSubtitle{
-    font-size:11px!important;
-  }
-  #endScreen .teamAwardBanner{
-    padding:10px!important;
-    border-radius:16px!important;
-    gap:9px!important;
-    margin-bottom:8px!important;
-  }
-  #endScreen .teamAwardIcon{
-    font-size:24px!important;
-  }
-  #endScreen .teamAwardText strong{
-    font-size:16px!important;
-  }
-  #endScreen .awardGrid{
-    display:grid!important;
-    grid-template-columns:1fr!important;
-    gap:10px!important;
-    margin-top:8px!important;
-  }
-  #endScreen .awardCard{
-    padding:10px!important;
-    border-radius:18px!important;
-  }
-  #endScreen .awardSectionTitle{
-    font-size:15px!important;
-    margin-bottom:8px!important;
-  }
-  #endScreen .podiumStage{
-    display:flex!important;
-    flex-direction:column!important;
-    height:auto!important;
-    gap:9px!important;
-    padding:0!important;
-  }
-  #endScreen .podiumStage::before,
-  #endScreen .winnerGlow,
-  #endScreen .winnerConfetti{
-    display:none!important;
-  }
-  #endScreen .podiumSpot.rank1{order:1!important;}
-  #endScreen .podiumSpot.rank2{order:2!important;}
-  #endScreen .podiumSpot.rank3{order:3!important;}
-  #endScreen .podiumSpot{
-    width:100%!important;
-    min-height:84px!important;
-    margin:0!important;
-    padding:10px!important;
-    display:grid!important;
-    grid-template-columns:58px minmax(0,1fr) 56px!important;
-    grid-template-areas:
-      "char medal base"
-      "char name base"
-      "char meta score"!important;
-    align-items:center!important;
-    column-gap:10px!important;
-    border-radius:16px!important;
-    background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.045))!important;
-    border:1px solid rgba(255,255,255,.16)!important;
-  }
-  #endScreen .podiumCharacter,
-  #endScreen .rank1 .podiumCharacter{
-    grid-area:char!important;
-    width:52px!important;
-    height:52px!important;
-    margin:0!important;
-  }
-  #endScreen .podiumCharacterImg,
-  #endScreen .rank1 .podiumCharacterImg{
-    width:52px!important;
-    height:52px!important;
-    object-fit:contain!important;
-  }
-  #endScreen .medalBadge{
-    grid-area:medal!important;
-    justify-self:start!important;
-    margin:0!important;
-    padding:4px 8px!important;
-    font-size:11px!important;
-    line-height:1!important;
-  }
-  #endScreen .podiumName{
-    grid-area:name!important;
-    margin:0!important;
-    text-align:left!important;
-    font-size:15px!important;
-    line-height:1.15!important;
-    width:100%!important;
-  }
-  #endScreen .podiumMeta{
-    grid-area:meta!important;
-    margin:0!important;
-    text-align:left!important;
-    font-size:10px!important;
-    line-height:1.25!important;
-  }
-  #endScreen .podiumScore,
-  #endScreen .rank1 .podiumScore{
-    grid-area:score!important;
-    justify-self:end!important;
-    margin:0!important;
-    font-size:16px!important;
-    line-height:1!important;
-  }
-  #endScreen .podiumBase,
-  #endScreen .rank1 .podiumBase,
-  #endScreen .rank2 .podiumBase,
-  #endScreen .rank3 .podiumBase{
-    grid-area:base!important;
-    justify-self:end!important;
-    width:50px!important;
-    height:50px!important;
-    min-height:0!important;
-    margin:0!important;
-    border-radius:14px!important;
-    font-size:28px!important;
-  }
-  #endScreen .emptyPodium{
-    grid-column:1 / -1!important;
-    height:auto!important;
-    min-height:68px!important;
-    padding:14px!important;
-    border-radius:14px!important;
-  }
-  #endScreen .fullRankList,
-  #endScreen .awardLogList{
-    max-height:none!important;
-  }
-  #endScreen .mvpGrid{
-    gap:7px!important;
-  }
-  #endScreen .mvpCard,
-  #endScreen .rankItem,
-  #endScreen .logItem{
-    padding:8px!important;
-    border-radius:13px!important;
-  }
-  #endScreen .awardFooter{
-    margin-top:10px!important;
-  }
-}
-
-/* ===== v3.17 mobile landscape ceremony order fix =====
-   On phone landscape, keep results as 1st -> 2nd -> 3rd instead of podium-style visual order. */
-@media (pointer:coarse) and (orientation:landscape){
-  #endScreen .brandMascotWrap{display:none!important;}
-  #endScreen .awardHeader{display:block!important;margin-bottom:8px!important;}
-  #endScreen .awardMainTitle{font-size:30px!important;line-height:1.08!important;}
-  #endScreen .awardGrid{grid-template-columns:1fr 1fr!important;gap:10px!important;}
-  #endScreen .podiumStage{display:flex!important;flex-direction:column!important;height:auto!important;gap:8px!important;padding:0!important;}
-  #endScreen .podiumStage::before,#endScreen .winnerGlow,#endScreen .winnerConfetti{display:none!important;}
-  #endScreen .podiumSpot.rank1{order:1!important;}
-  #endScreen .podiumSpot.rank2{order:2!important;}
-  #endScreen .podiumSpot.rank3{order:3!important;}
-  #endScreen .podiumSpot{width:100%!important;min-height:72px!important;margin:0!important;padding:8px!important;display:grid!important;grid-template-columns:52px minmax(0,1fr) 52px!important;grid-template-areas:"char medal base" "char name base" "char meta score"!important;align-items:center!important;column-gap:8px!important;border-radius:15px!important;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.045))!important;border:1px solid rgba(255,255,255,.16)!important;}
-  #endScreen .podiumCharacter,#endScreen .rank1 .podiumCharacter{grid-area:char!important;width:48px!important;height:48px!important;margin:0!important;}
-  #endScreen .podiumCharacterImg,#endScreen .rank1 .podiumCharacterImg{width:48px!important;height:48px!important;object-fit:contain!important;}
-  #endScreen .medalBadge{grid-area:medal!important;justify-self:start!important;margin:0!important;padding:4px 8px!important;font-size:11px!important;}
-  #endScreen .podiumName{grid-area:name!important;text-align:left!important;margin:0!important;font-size:14px!important;}
-  #endScreen .podiumMeta{grid-area:meta!important;text-align:left!important;margin:0!important;font-size:10px!important;}
-  #endScreen .podiumScore,#endScreen .rank1 .podiumScore{grid-area:score!important;justify-self:end!important;margin:0!important;font-size:15px!important;}
-  #endScreen .podiumBase,#endScreen .rank1 .podiumBase,#endScreen .rank2 .podiumBase,#endScreen .rank3 .podiumBase{grid-area:base!important;justify-self:end!important;width:46px!important;height:46px!important;min-height:0!important;margin:0!important;border-radius:13px!important;font-size:26px!important;}
-}
-
-
-/* ===== v3.28 desktop ceremony podium order =====
-   PC: 2nd - 1st - 3rd visual podium. Mobile rules below/above keep 1st - 2nd - 3rd. */
-@media (min-width:881px) and (pointer:fine){
-  #endScreen .podiumStage .podiumSpot.rank2{order:1!important;}
-  #endScreen .podiumStage .podiumSpot.rank1{order:2!important;}
-  #endScreen .podiumStage .podiumSpot.rank3{order:3!important;}
-}
-
-/* Make student question choices look like printed exam numbers. */
-#prepScreen .choiceBadge{font-size:17px!important;font-weight:1000!important;color:#0f355d!important;background:linear-gradient(180deg,#e0fbff,#c8f4ff)!important;border:1px solid rgba(34,211,238,.38)!important;}
-
-/* ===== v3.20 mobile landscape answer-label visibility fix =====
-   On phone landscape screens the answer column could be too narrow, so the word
-   "정답" was clipped. Give the radio label a real width and shrink only the
-   circled choice number column. */
-@media (orientation:landscape) and (pointer:coarse) and (max-height:560px){
-  #prepScreen .questionChoiceRow{
-    display:grid!important;
-    grid-template-columns:42px minmax(0,1fr) 78px!important;
-    column-gap:6px!important;
-    align-items:center!important;
-    overflow:visible!important;
-  }
-  #prepScreen .questionChoiceRow .choiceBadge{
-    width:34px!important;
-    min-width:34px!important;
-    max-width:34px!important;
-    height:30px!important;
-    min-height:30px!important;
-    padding:0!important;
-    justify-self:center!important;
-    font-size:16px!important;
-    line-height:1!important;
-  }
-  #prepScreen .questionChoiceRow input[data-field='choice']{
-    min-width:0!important;
-    width:100%!important;
-    max-width:100%!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel{
-    width:76px!important;
-    min-width:76px!important;
-    max-width:76px!important;
-    justify-self:end!important;
-    justify-content:flex-end!important;
-    overflow:visible!important;
-    white-space:nowrap!important;
-    gap:5px!important;
-    font-size:13px!important;
-    line-height:1!important;
-    box-sizing:border-box!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel input[type='radio']{
-    width:18px!important;
-    height:18px!important;
-    min-width:18px!important;
-    max-width:18px!important;
-    flex:0 0 18px!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel span{
-    display:inline-block!important;
-    min-width:30px!important;
-    overflow:visible!important;
-  }
-}
-
-
-/* ===== v3.15 mobile end-screen safe-area fix =====
-   Keep the Home button above Android/iOS browser navigation bars. */
-@media (max-width: 640px), (max-width: 880px) and (orientation: portrait){
-  #endScreen{
-    min-height:calc(100dvh - 64px)!important;
-    padding-bottom:max(92px, calc(env(safe-area-inset-bottom, 0px) + 92px))!important;
-    scroll-padding-bottom:max(92px, calc(env(safe-area-inset-bottom, 0px) + 92px))!important;
-  }
-  #endScreen .awardShell{
-    margin-bottom:max(74px, calc(env(safe-area-inset-bottom, 0px) + 74px))!important;
-  }
-  #endScreen .awardFooter{
-    position:sticky!important;
-    bottom:max(14px, calc(env(safe-area-inset-bottom, 0px) + 14px))!important;
-    z-index:8!important;
-    margin-top:14px!important;
-    padding:8px 0 max(8px, env(safe-area-inset-bottom, 0px))!important;
-    background:linear-gradient(180deg,rgba(235,244,255,0),rgba(235,244,255,.94) 35%,rgba(235,244,255,.98))!important;
-    border-radius:18px!important;
-  }
-  #endHomeBtn{
-    min-height:50px!important;
-    width:min(240px,82vw)!important;
-    padding:0 24px!important;
-    font-size:15px!important;
-    font-weight:1000!important;
-    line-height:50px!important;
-    white-space:nowrap!important;
-  }
-}
-
-
-/* ===== v3.5 PC prep question editor expansion =====
-   On desktop, use the empty vertical space on the right side so the question
-   editor feels like a full work area instead of a small inner scroll box. */
-@media (min-width:881px) and (pointer:fine){
-  #prepScreen .card{
-    width:min(1080px,95vw)!important;
-  }
-  #prepScreen .prepLayout{
-    display:grid!important;
-    grid-template-columns:minmax(320px,36%) minmax(430px,1fr)!important;
-    gap:14px!important;
-    align-items:stretch!important;
-    flex-wrap:nowrap!important;
-  }
-  #prepScreen .prepInfoPanel,
-  #prepScreen .prepQuestionPanel{
-    min-height:min(590px,calc(100vh - 220px))!important;
-  }
-  #prepScreen .prepQuestionPanel{
-    display:flex!important;
-    flex-direction:column!important;
-  }
-  #prepScreen .prepQuestionPanel > div:first-child,
-  #prepScreen .prepQuestionPanel > .mini{
-    flex:0 0 auto!important;
-  }
-  #prepScreen #questionsList{
-    flex:1 1 auto!important;
-    min-height:0!important;
-    max-height:none!important;
-    overflow:auto!important;
-    padding-right:8px!important;
-  }
-  #prepScreen #questionsList .qitem{
-    min-height:100%!important;
-    display:flex!important;
-    flex-direction:column!important;
-    gap:8px!important;
-  }
-  #prepScreen #questionsList .qitem textarea{
-    min-height:118px!important;
-  }
-}
-
-
-/* ===== v3.21 mobile landscape answer-label hard fix =====
-   The previous landscape rule was limited by viewport height, so some mobile
-   browsers still clipped the Korean word "정답". This final override applies to
-   all phone/tablet landscape layouts and reserves a dedicated answer column. */
-@media (orientation: landscape) and (pointer: coarse),
-       (orientation: landscape) and (max-width: 980px){
-  #prepScreen .questionChoiceRow{
-    display:grid!important;
-    grid-template-columns:34px minmax(0,1fr) 92px!important;
-    grid-template-areas:"num choice answer"!important;
-    column-gap:6px!important;
-    align-items:center!important;
-    width:100%!important;
-    max-width:100%!important;
-    box-sizing:border-box!important;
-    overflow:visible!important;
-    padding-right:4px!important;
-  }
-  #prepScreen .questionChoiceRow .choiceBadge,
-  #prepScreen .questionChoiceRow .badge{
-    grid-area:num!important;
-    width:30px!important;
-    min-width:30px!important;
-    max-width:30px!important;
-    height:30px!important;
-    min-height:30px!important;
-    padding:0!important;
-    justify-self:center!important;
-    font-size:15px!important;
-    line-height:1!important;
-    white-space:nowrap!important;
-  }
-  #prepScreen .questionChoiceRow input[data-field='choice']{
-    grid-area:choice!important;
-    min-width:0!important;
-    width:100%!important;
-    max-width:100%!important;
-    box-sizing:border-box!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel{
-    grid-area:answer!important;
-    display:inline-flex!important;
-    align-items:center!important;
-    justify-content:flex-end!important;
-    width:90px!important;
-    min-width:90px!important;
-    max-width:90px!important;
-    flex:0 0 90px!important;
-    gap:5px!important;
-    padding:0 2px!important;
-    margin:0!important;
-    overflow:visible!important;
-    white-space:nowrap!important;
-    box-sizing:border-box!important;
-    font-size:12px!important;
-    line-height:1!important;
-    letter-spacing:-0.2px!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel input[type='radio']{
-    width:18px!important;
-    height:18px!important;
-    min-width:18px!important;
-    max-width:18px!important;
-    flex:0 0 18px!important;
-    margin:0!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel span{
-    display:inline-block!important;
-    width:auto!important;
-    min-width:28px!important;
-    max-width:none!important;
-    flex:0 0 auto!important;
-    overflow:visible!important;
-    white-space:nowrap!important;
-    text-overflow:clip!important;
-  }
-}
-@media (orientation: landscape) and (pointer: coarse) and (max-width: 700px){
-  #prepScreen .questionChoiceRow{
-    grid-template-columns:30px minmax(0,1fr) 82px!important;
-    column-gap:5px!important;
-  }
-  #prepScreen .questionChoiceRow .choiceBadge,
-  #prepScreen .questionChoiceRow .badge{
-    width:28px!important;
-    min-width:28px!important;
-    max-width:28px!important;
-    height:28px!important;
-    min-height:28px!important;
-    font-size:14px!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel{
-    width:80px!important;
-    min-width:80px!important;
-    max-width:80px!important;
-    flex-basis:80px!important;
-    gap:4px!important;
-    font-size:11px!important;
-  }
-  #prepScreen .questionChoiceRow .answerRadioLabel input[type='radio']{
-    width:17px!important;
-    height:17px!important;
-    min-width:17px!important;
-    max-width:17px!important;
-    flex-basis:17px!important;
-  }
-}
-
-
-/* ===== v3.26 teacher credit footer patch ===== */
-@media(max-width:1180px){
-  #createScreen .teacherCredit{
-    text-align:center!important;
-    margin-top:12px!important;
-    padding:10px 12px!important;
-    border-radius:14px!important;
-    background:rgba(255,255,255,.50)!important;
-    border:1px solid rgba(91,141,204,.18)!important;
-    color:#35516f!important;
-    font-size:12px!important;
-  }
-  #createScreen .teacherCredit div{white-space:normal!important;}
-}
-@media(min-width:1181px){
-  #createScreen .teacherCredit{
-    max-width:520px;
-    margin-left:auto;
-    padding-right:4px;
-  }
-}
-
-/* ===== v3.27 multi-teacher room owner layout ===== */
-.teacherRoomMetaRow{display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(180px,.6fr)!important;gap:10px!important;}
-@media(max-width:640px){.teacherRoomMetaRow{grid-template-columns:1fr!important;}}
-
-.aiReviewPanel{border-color:rgba(34,211,238,.30)!important;background:linear-gradient(180deg,rgba(14,165,233,.11),rgba(255,255,255,.052))!important}
-.aiReviewActions{display:flex;gap:8px;align-items:center;margin:8px 0 10px}.aiReviewActions button{width:100%;min-height:40px;padding:8px 10px;font-size:14px}.aiReviewBox{display:grid;gap:8px;max-height:220px;overflow:auto;padding-right:3px}.aiReviewSummary{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}.aiPill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:5px 8px;font-size:11px;font-weight:1000;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08)}.aiPill.ok{color:#dcfce7;background:rgba(22,163,74,.20)}.aiPill.warn{color:#fef3c7;background:rgba(245,158,11,.22)}.aiPill.bad{color:#fee2e2;background:rgba(239,68,68,.20)}.aiReviewItem{border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.065);border-radius:13px;padding:8px}.aiReviewItem b{display:block;color:#0f2544;font-size:13px;margin-bottom:4px}.aiReviewItem .mini{font-size:11px}.aiStatus{display:inline-block;border-radius:999px;padding:3px 7px;margin-right:5px;font-size:11px;font-weight:1000}.aiStatus.ok{background:rgba(34,197,94,.20);color:#dcfce7}.aiStatus.warn{background:rgba(245,158,11,.20);color:#fef3c7}.aiStatus.bad{background:rgba(239,68,68,.22);color:#fee2e2}.aiStatus.muted{background:rgba(148,163,184,.18);color:#e2e8f0}.aiReviewWarning{border:1px solid rgba(245,158,11,.28);border-radius:12px;padding:7px 8px;background:rgba(245,158,11,.12);color:#78350f;font-weight:900}
-#aiReviewBtn{background:linear-gradient(135deg,#22c55e,#0891b2 60%,#2563eb)!important;color:#fff!important;box-shadow:0 12px 24px rgba(14,165,233,.20)!important}
-@media(max-width:1180px){.aiReviewBox{max-height:180px}.aiReviewActions{margin-top:6px}}
-
-
-.winnerCrown{position:absolute;left:50%;top:-20px;transform:translateX(-50%) rotate(-7deg);z-index:6;font-size:34px;filter:drop-shadow(0 7px 9px rgba(0,0,0,.28)) drop-shadow(0 0 10px rgba(251,191,36,.52));animation:crownFloat 1.8s ease-in-out infinite alternate;pointer-events:none}
-@keyframes crownFloat{from{transform:translateX(-50%) translateY(0) rotate(-7deg)}to{transform:translateX(-50%) translateY(-3px) rotate(6deg)}}
-@media(max-width:760px){.winnerCrown{font-size:26px;top:-15px}}
-
-
-/* v3.32 teacher mobile AI review visibility */
-@media(max-width:1180px){
-  #operateScreen .rightCol{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;overflow:visible!important;padding-right:0!important;}
-  #operateScreen .rightCol .aiReviewPanel{order:99!important;width:100%!important;display:block!important;margin-bottom:10px!important;}
-  #operateScreen .aiReviewBox{max-height:none!important;overflow:visible!important;}
-}
-@media(max-width:820px) and (orientation:landscape){
-  #operateScreen .rightCol{grid-template-columns:1fr 1fr!important;align-items:start!important;}
-  #operateScreen .rightCol .aiReviewPanel{grid-column:1 / -1!important;}
-  #operateScreen .rightCol .aiReviewBox{max-height:160px!important;overflow:auto!important;}
-}
-
-
-/* ===== v3.34 student info compact grid + teacher setup 3-row patch ===== */
-/* Student prep: title stays wide, the six small room/nickname fields form 3 columns x 2 rows on phones. */
-#prepScreen .studentRoomInfoGrid .infoTitleCard{grid-column:1 / -1;}
-#prepScreen .studentRoomInfoGrid .compactInfoCard .value{word-break:keep-all;}
-@media (orientation:portrait) and (pointer:coarse), (max-width:760px){
-  #prepScreen .studentRoomInfoGrid{
-    grid-template-columns:repeat(3,minmax(0,1fr))!important;
-    gap:8px!important;
-  }
-  #prepScreen .studentRoomInfoGrid .infoTitleCard{
-    grid-column:1 / -1!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard{
-    min-height:76px!important;
-    padding:10px 8px!important;
-    display:flex!important;
-    flex-direction:column!important;
-    justify-content:center!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .label{
-    font-size:clamp(10px,2.9vw,12px)!important;
-    line-height:1.15!important;
-    margin-bottom:6px!important;
-    white-space:normal!important;
-    letter-spacing:-.45px!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .value{
-    font-size:clamp(18px,5vw,28px)!important;
-    line-height:1.05!important;
-    letter-spacing:-1.2px!important;
-    white-space:nowrap!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-  }
-  #prepScreen .studentRoomInfoGrid .infoTitleCard .value{
-    font-size:clamp(21px,6.2vw,34px)!important;
-  }
-}
-@media (orientation:portrait) and (pointer:coarse) and (max-width:380px){
-  #prepScreen .studentRoomInfoGrid{gap:6px!important;}
-  #prepScreen .studentRoomInfoGrid .compactInfoCard{padding:8px 6px!important;min-height:68px!important;border-radius:14px!important;}
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .value{font-size:clamp(16px,4.7vw,22px)!important;}
-}
-/* Student landscape keeps the previous compact side panel to avoid squeezing the question editor. */
-@media (orientation:landscape) and (pointer:coarse){
-  #prepScreen .studentRoomInfoGrid{grid-template-columns:1fr!important;}
-  #prepScreen .studentRoomInfoGrid .infoTitleCard{grid-column:auto!important;}
-}
-/* Teacher PC setup: compact numeric settings become 4 columns, so 10 fields render as 3 rows instead of 5. */
-@media (min-width:821px){
-  #createScreen .teacherSettingsGrid{
-    grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    gap:10px!important;
-  }
-  #createScreen .teacherSettingsGrid .field input{
-    min-height:40px!important;
-    padding:8px 10px!important;
-  }
-}
-
-/* Submission layout: each question card ends immediately after choice 4. */
-@media (min-width:881px) and (pointer:fine){
-  #prepScreen #questionsList .qitem{
-    min-height:0!important;
-    height:auto!important;
-    display:block!important;
-    margin:0 0 16px!important;
-    padding:12px!important;
-  }
-  #prepScreen #questionsList .qitem:last-child{margin-bottom:4px!important;}
-  #prepScreen #questionsList .qitem textarea{min-height:86px!important;}
-}
-.studyMeta{margin-top:12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#e0f2fe,#e0e7ff);border:1px solid rgba(91,141,204,.28);color:#173b7a;text-align:center;line-height:1.4}
-.studyHeadline{color:#0f2544;font-size:14px;font-weight:1000;word-break:keep-all}
-.studySubtitle{margin-top:3px;color:#173b7a;font-size:12px;font-weight:900;word-break:keep-all}
-.studyScope{margin-top:4px;color:#35516f;font-size:11px;font-weight:900;word-break:keep-all}
-
-/* ReMap five-color mascot lineup: shared brand decoration for student/teacher setup screens. */
-#joinScreen{flex-direction:column;gap:12px}
-.joinMascotLineup{display:block;width:min(700px,78vw);height:auto;max-height:122px;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 10px 18px rgba(4,14,28,.18))}
-.teacherFooterRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(350px,1fr);gap:18px;align-items:end;margin-top:10px}
-.teacherMascotLineup{display:block;width:min(430px,100%);height:auto;max-height:88px;object-fit:contain;object-position:left center;align-self:end;pointer-events:none;user-select:none;filter:drop-shadow(0 8px 14px rgba(15,31,58,.12))}
-.teacherFooterMeta{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:0}
-#createScreen .teacherFooterMeta .teacherMusicPanel{margin-top:0}
-@media(max-width:760px){
-  #joinScreen{gap:8px!important}
-  .joinMascotLineup{width:min(560px,88vw);max-height:82px}
-  .teacherFooterRow{grid-template-columns:1fr;gap:8px}
-  .teacherMascotLineup{width:min(400px,88%);max-height:76px;justify-self:center;object-position:center}
-  .teacherFooterMeta{align-items:stretch}
-}
-
+__REMAP_CSS__
 </style>
 </head>
 <body>
-<div class='topbar'><div class='brand'>ReMap</div><div id='roomTitleBar' class='roomTitle'>REMAP</div><div id='statusBar' class='statusBadge'>[현재상황: 준비 중]</div><button id='topLeaveBtn' class='topLeaveBtn' type='button'>나가기</button></div>
+__RM_SPRITE__
+__RM_WORLD__
+<div class='topbar'>
+  <div class='brand'><svg class="ic" aria-hidden="true"><use href="#ic-remap"/></svg>ReMap</div>
+  <div id='roomTitleBar' class='roomTitle'>REMAP</div>
+  <div class='topActions'>
+    <div id='statusBar' class='statusBadge'>[현재상황: 준비 중]</div>
+    <button id='topLeaveBtn' class='topLeaveBtn' type='button'><svg class="ic" aria-hidden="true"><use href="#ic-home"/></svg>나가기</button>
+  </div>
+</div>
 <div id='joinScreen'>
-  <img class='joinMascotLineup' src='/static/mascot_lineup.png' alt='ReMap 캐릭터 5종'>
-  <div class='card' style='max-width:560px'>
-    <h1 style='margin-top:0;color:#173b7a'>방 입장</h1>
-    <div class='mini'>방 코드와 닉네임을 먼저 입력하세요. 닉네임은 방장에게 즉시 표시됩니다.</div>
-    <div class='studyMeta'><div class='studyHeadline'>문제를 만드는 학생, 배움의 주체가 되다</div><div class='studySubtitle'>- 학생 주도형 복습 소프트웨어 ReMap의 개발 및 적용 -</div><div class='studyScope'>연구 적용 대상: 고등학교 1·2학년<br>활용 가능 대상: 초·중·고 전 학년 · 활용 교과: 전 교과</div></div>
-    <div class='stack' style='margin-top:16px'>
-      <input id='roomCode' placeholder='방 코드' maxlength='4' style='text-transform:uppercase' />
-      <input id='nickname' placeholder='닉네임' maxlength='12' />
-      <button id='checkRoomBtn'>다음</button>
+  <div class='joinGate'>
+    <div class='gateMark'><svg class="ic" aria-hidden="true"><use href="#ic-remap"/></svg></div>
+    <h1 class='rmInk'>ReMap</h1>
+    <div class='gateSub'><svg class="ic" aria-hidden="true"><use href="#ic-sparkle"/></svg>내가 만든 문제로 친구와 겨루는 교실 게임</div>
+  </div>
+  <div class='joinMascotStage'>
+    <img class='joinMascotLineup' src='/static/mascot_lineup.png' alt='ReMap 캐릭터 5종'>
+  </div>
+  <div class='card'>
+    <div class='joinTicketHead'><svg class="ic" aria-hidden="true"><use href="#ic-signpost"/></svg><h1>방 입장</h1></div>
+    <div class='mini'>방 코드와 닉네임을 입력하면 참가 준비 화면으로 들어갑니다.</div>
+    <div class='stack'>
+      <input id='roomCode' placeholder='방 코드' maxlength='4' autocomplete='off' />
+      <input id='nickname' placeholder='닉네임' maxlength='12' autocomplete='off' />
+      <button id='checkRoomBtn' class='rmCta'>다음<svg class="ic lg" aria-hidden="true"><use href="#ic-play"/></svg></button>
     </div>
-    <div id='roomInfo' class='mini' style='margin-top:10px'></div>
+    <div id='roomInfo' class='mini'></div>
+    <div class='studyMeta'>
+      <div class='studyHeadline'>문제를 만드는 학생, 배움의 주체가 되다</div>
+      <div class='studySubtitle'>- 학생 주도형 복습 소프트웨어 ReMap의 개발 및 적용 -</div>
+      <div class='studyScope'>연구 적용 대상: 고등학교 1·2학년<br>활용 가능 대상: 초·중·고 전 학년 · 활용 교과: 전 교과</div>
+    </div>
   </div>
 </div>
 <div id='prepScreen'>
   <div class='card'>
-    <h1 style='margin-top:0;color:#173b7a'>참가 준비</h1>
-    <div class='mini'>방 정보를 확인한 뒤 팀 선택과 문제 입력을 완료하세요.</div>
+    <div class='prepTitleRow'><svg class="ic" aria-hidden="true"><use href="#ic-pencil"/></svg><h1>참가 준비</h1><span class='badge'>문제를 만들면 입장</span></div>
+    <div class='mini'>방 정보를 확인하고, 팀과 색을 고른 뒤, 친구에게 낼 문제를 만들어 주세요.</div>
     <div class='row prepLayout'>
       <div class='panel prepInfoPanel'>
         <h3>방 정보</h3>
@@ -4907,36 +3055,51 @@ button.soft{
           <div class='infoCard compactInfoCard'><div class='label'>방 코드</div><div class='value' id='infoCode'>-</div></div>
           <div class='infoCard compactInfoCard'><div class='label'>게임 모드</div><div class='value' id='infoMode'>-</div></div>
           <div class='infoCard compactInfoCard'><div class='label'>배틀당 문제 수</div><div class='value' id='infoQuestions'>-</div></div>
-          <div class='infoCard compactInfoCard'><div class='label'>문제당 제한시간</div><div class='value' id='infoTime'>-</div></div>
+          <div class='infoCard compactInfoCard'><div class='label'>제한시간</div><div class='value' id='infoTime'>-</div></div>
           <div class='infoCard compactInfoCard'><div class='label'>맵 종류</div><div class='value' id='infoMap'>-</div></div>
           <div class='infoCard compactInfoCard'><div class='label'>닉네임</div><div class='value' id='infoNickname'>-</div></div>
         </div>
-        <div id='teamSection' style='margin-top:12px'><div style='font-weight:700;color:#173b7a'>팀 선택</div><div id='teamWrap' class='teamWrap'></div></div>
-        <div id='colorHelp' style='margin-top:12px' class='mini'>개인전에서는 색상을 직접 고를 수 있습니다. 팀전에서는 팀 색상이 고정됩니다.</div>
+        <div id='teamSection'>
+          <div class='prepSubLabel'><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg>팀 선택</div>
+          <div id='teamWrap' class='teamWrap'></div>
+        </div>
+        <div class='prepSubLabel' style='margin-top:12px'><svg class="ic" aria-hidden="true"><use href="#ic-sparkle"/></svg>내 캐릭터 색</div>
+        <div id='colorHelp' class='mini'>개인전에서는 색상을 직접 고를 수 있어요. 팀전에서는 팀 색상으로 고정됩니다.</div>
         <div id='colorWrap' class='colorWrap'></div>
       </div>
       <div class='panel prepQuestionPanel'>
-        <div style='display:flex;justify-content:space-between;align-items:center'><h3>문제 입력</h3><span class='badge' id='requiredCount'>문제 0개 필수</span></div>
-        <div class='mini'>이 방은 설정된 문제 수만큼 정확히 입력해야 입장할 수 있습니다.</div>
+        <div><h3>나만의 문제 만들기</h3><span class='badge' id='requiredCount'>문제 0개 필수</span></div>
+        <div class='mini'>여기서 만든 문제를 친구가 풀게 됩니다. 설정된 개수만큼 모두 채워야 입장할 수 있어요.</div>
         <div id='questionsList'></div>
       </div>
     </div>
     <div class='row prepActions'>
-      <button id='backBtn' class='ghost'>나가기</button>
-      <button id='joinBtn'>입장 완료</button>
+      <button id='backBtn' class='ghost'><svg class="ic" aria-hidden="true"><use href="#ic-home"/></svg>나가기</button>
+      <button id='joinBtn'><svg class="ic" aria-hidden="true"><use href="#ic-check"/></svg>입장 완료</button>
     </div>
   </div>
 </div>
 <div id='gameScreen'>
   <aside id='studentLeft' class='studentCol'>
     <div class='panel'><h3>내 정보</h3><div id='topInfo'></div></div>
-    <div class='panel'><h3>현재 배틀 진행</h3><div id='battleList'></div></div>
-    <div class='leaveWrap'><button id='leaveBtn' class='ghost'>나가기</button></div>
+    <div class='panel'><h3>진행 중인 배틀</h3><div id='battleList'></div></div>
+    <div class='leaveWrap'><button id='leaveBtn' class='ghost'><svg class="ic" aria-hidden="true"><use href="#ic-home"/></svg>나가기</button></div>
   </aside>
   <main id='studentCenter' class='studentMain'>
     <div class='panel studentMapPanel'>
-      <div class='mapHeader'><div class='mapTitleWrap'><h3>게임 맵</h3><div class='mini'>화살표 키 또는 WASD로 이동하며 친구를 만나 퀴즈 배틀을 시작합니다.</div></div><span class='teamPill'>실시간 이동</span></div>
-      <div id='mapWrap'><div id='mapZoomControls' class='mapZoomControls' aria-label='맵 크기 조절'><button id='mapZoomOutBtn' type='button'>−</button><span id='mapZoomValue'>100%</span><button id='mapZoomInBtn' type='button'>＋</button></div><canvas id='gameCanvas' width='1060' height='612'></canvas></div>
+      <div class='mapHeader'>
+        <div class='mapTitleWrap'>
+          <h3><svg class="ic" aria-hidden="true"><use href="#ic-map"/></svg>게임 맵</h3>
+          <div class='mini'>방향키 또는 WASD로 움직이고, 친구와 만나면 퀴즈 배틀이 시작됩니다.</div>
+        </div>
+        <span class='teamPill'><svg class="ic" aria-hidden="true"><use href="#ic-bolt"/></svg>실시간</span>
+      </div>
+      <div id='mapWrap'>
+        <div id='mapZoomControls' class='mapZoomControls' aria-label='맵 크기 조절'>
+          <button id='mapZoomOutBtn' type='button'>−</button><span id='mapZoomValue'>100%</span><button id='mapZoomInBtn' type='button'>＋</button>
+        </div>
+        <canvas id='gameCanvas' width='1060' height='612'></canvas>
+      </div>
     </div>
   </main>
   <aside id='studentRight' class='studentCol'>
@@ -4950,30 +3113,60 @@ button.soft{
   <div class='joyHint'></div>
   <div class='joyKnob'></div>
 </div>
-<div id='battleOverlay'><div id='battleCard'><div class='battleHeader'><div><h2 id='battleTitle' class='battleTitleText'>배틀 시작</h2><div class='mini' id='battleMeta'></div></div><div class='battleTimerPill' id='battleTimer'>제한시간</div></div><div class='battleProgressBar'><span id='battleProgressFill' style='width:0%'></span></div><div class='battleQuestionBox' id='battleQuestion'></div><div id='battleChoices'></div></div></div>
+<div id='battleOverlay'>
+  <div id='battleCard'>
+    <div class='battleHeader'>
+      <div>
+        <h2 class='battleTitleText'><svg class="ic" aria-hidden="true"><use href="#ic-swords"/></svg><span id='battleTitle'>배틀 시작</span></h2>
+        <div class='mini' id='battleMeta'></div>
+      </div>
+      <div class='battleTimerPill'><svg class="ic" aria-hidden="true"><use href="#ic-timer"/></svg><span id='battleTimer'>제한시간</span></div>
+    </div>
+    <div class='battleProgressBar'><span id='battleProgressFill' style='width:0%'></span></div>
+    <div class='battleQuestionBox' id='battleQuestion'></div>
+    <div id='battleChoices'></div>
+  </div>
+</div>
 <div id='battleEffect'></div>
-<div id='resultOverlay'><div class='resultCard' id='resultCard'><h2 id='resultTitle'>배틀 결과</h2><div id='resultText' style='margin:12px 0'></div><button id='resultConfirmBtn'>확인</button></div></div>
-<div id='countdownOverlay'><div id='countdownText'>3</div></div>
+<div id='resultOverlay'>
+  <div class='resultCard' id='resultCard'>
+    <div class='resultBurst' aria-hidden='true'><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <h2 id='resultTitle'>배틀 결과</h2>
+    <div id='resultText'></div>
+    <button id='resultConfirmBtn'>확인</button>
+  </div>
+</div>
+<div id='countdownOverlay'>
+  <span class='countRing' aria-hidden='true'></span>
+  <span class='countRing' aria-hidden='true'></span>
+  <div id='countdownText'>3</div>
+</div>
 <div id='toast' class='bottom'></div>
 <div id='endScreen'>
   <div class='card awardShell'>
     <div class='awardHeader'>
       <div class='brandMascotWrap'><img class='brandMascot' id='headerMascotLeft' src='/character/60a5fa.svg' alt='ReMap 캐릭터'></div>
       <div class='awardTitleBox'>
-        <div class='awardKicker'><span>🏆</span><span>FINAL CEREMONY</span></div>
-        <h1 class='awardMainTitle'>최종 결과 시상식</h1>
+        <div class='awardKicker'><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg><span>FINAL CEREMONY</span></div>
+        <h1 class='awardMainTitle rmInk sun'>최종 결과 시상식</h1>
         <div class='awardSubtitle'>오늘의 배틀 결과를 확인해요</div>
       </div>
       <div class='brandMascotWrap'><img class='brandMascot' id='headerMascotRight' src='/character/60a5fa.svg' alt='ReMap 캐릭터'></div>
     </div>
+    <div class='scoreRuleStrip' id='scoreRuleStrip'></div>
     <div id='finalTeamRanks'></div>
     <div class='awardGrid'>
       <div class='awardCard'><div id='finalRanks'></div></div>
-      <div class='awardCard'><div id='finalMvp'></div><h3 class='awardSectionTitle' style='margin-top:14px'>최근 로그</h3><div id='finalLogs' class='awardLogList'></div></div>
+      <div class='awardCard'>
+        <div id='finalMvp'></div>
+        <h3 class='awardSectionTitle' style='margin-top:14px'><svg class="ic" aria-hidden="true"><use href="#ic-list"/></svg>최근 로그</h3>
+        <div id='finalLogs' class='awardLogList'></div>
+      </div>
     </div>
-    <div class='awardFooter'><button id='endHomeBtn' class='ghost'>홈으로</button></div>
+    <div class='awardFooter'><button id='endHomeBtn' class='ghost'><svg class="ic" aria-hidden="true"><use href="#ic-home"/></svg>홈으로</button></div>
   </div>
 </div>
+<script>__RM_WORLD_JS__</script>
 <script>
 const CHAR_COLORS = __CHAR_COLORS__;
 const TEAM_COLORS = {'A':'#3b82f6','B':'#ef4444','C':'#facc15','D':'#22c55e','E':'#94a3b8'};
@@ -5110,7 +3303,24 @@ function buildEmptyQuestions(count){return Array.from({length:count},()=>({text:
 function ensureQuestionCount(count){const required=Math.max(0,Number(count)||0);while(state.questions.length<required){state.questions.push({text:'',choices:['','','',''],answer:0});}if(state.questions.length>required){state.questions=state.questions.slice(0,required);}}
 function renderTeams(count=4){teamWrap.innerHTML=''; ['A','B','C','D','E'].slice(0,count).forEach(t=>{const b=document.createElement('button');b.className='teamBtn team-'+t+(state.selectedTeam===t?' active':'');b.textContent=t+'팀';b.style.background=TEAM_COLORS[t];b.style.borderColor='rgba(255,255,255,.54)';b.style.color='#fff';b.style.boxShadow=state.selectedTeam===t?'0 12px 24px rgba(15,31,58,.22), 0 0 0 3px rgba(255,255,255,.82)':'0 8px 18px rgba(15,31,58,.14)';b.onclick=()=>{state.selectedTeam=t;renderTeams(count)};teamWrap.appendChild(b);});}
 function renderColors(){colorWrap.innerHTML=''; const colorNames=['ReMap 파랑','하늘','진파랑','남색','청록','민트','초록','라임','노랑','호박','주황','살구','연빨강','빨강','진빨강','핑크','연보라','보라','진보라','마젠타','갈색','흰색','검정']; CHAR_COLORS.forEach((c,idx)=>{const b=document.createElement('button');b.className='colorBtn'+(state.selectedColor===c?' active':'');b.style.background=c;b.title=colorNames[idx]||c;b.onclick=()=>{state.selectedColor=c;renderColors()};colorWrap.appendChild(b);});}
-function renderQuestionEditor(){questionsList.innerHTML='';const required=state.roomInfo?.question_count||0;document.getElementById('requiredCount').textContent=`문제 ${required}개 필수`;if(!state.questions.length){questionsList.innerHTML='<div class="mini" style="padding-top:8px">방 정보를 먼저 확인하세요.</div>';return;}state.questions.forEach((q,idx)=>{const div=document.createElement('div');div.className='qitem';const text=escapeHtml(q.text||'');div.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="color:#f4fbff">문제 ${idx+1}</strong><span class="badge">필수</span></div><textarea data-field="text" data-idx="${idx}" rows="2" style="width:100%;margin-top:8px" placeholder="문제 내용을 입력하세요">${text}</textarea>${['①','②','③','④'].map((n,i)=>`<div class="questionChoiceRow"><span class="choiceBadge">${n}</span><input data-field="choice" data-cidx="${i}" data-idx="${idx}" value="${escapeHtml(q.choices[i]||'')}" style="flex:1" /><label class="answerRadioLabel"><input type="radio" name="ans_${idx}" data-field="answer" data-idx="${idx}" value="${i}" ${q.answer===i?'checked':''}/><span>정답</span></label></div>`).join('')}`;questionsList.appendChild(div);});document.querySelectorAll('[data-field="text"]').forEach(el=>el.oninput=e=>state.questions[Number(el.dataset.idx)].text=e.target.value);document.querySelectorAll('[data-field="choice"]').forEach(el=>el.oninput=e=>state.questions[Number(el.dataset.idx)].choices[Number(el.dataset.cidx)]=e.target.value);document.querySelectorAll('[data-field="answer"]').forEach(el=>el.onchange=e=>state.questions[Number(el.dataset.idx)].answer=Number(e.target.value));}
+function renderQuestionEditor(){
+  questionsList.innerHTML='';
+  const required=state.roomInfo?.question_count||0;
+  document.getElementById('requiredCount').textContent=`문제 ${required}개 필수`;
+  if(!state.questions.length){questionsList.innerHTML='<div class="empty">방 정보를 먼저 확인하세요.</div>';return;}
+  state.questions.forEach((q,idx)=>{
+    const div=document.createElement('div');
+    div.className='qitem';
+    div.style.animationDelay=(idx*0.05)+'s';
+    const choices=[1,2,3,4].map((n,i)=>`<div class="questionChoiceRow"><span class="choiceBadge">${n}</span><input data-field="choice" data-cidx="${i}" data-idx="${idx}" placeholder="보기 ${n}" value="${escapeHtml(q.choices[i]||'')}" /><label class="answerRadioLabel"><input type="radio" name="ans_${idx}" data-field="answer" data-idx="${idx}" value="${i}" ${q.answer===i?'checked':''}/><span>정답</span></label></div>`).join('');
+    div.innerHTML=`<div class="qitemHead"><strong><svg class="ic" aria-hidden="true"><use href="#ic-pencil"/></svg>문제 ${idx+1}</strong><span class="badge">필수</span></div><textarea data-field="text" data-idx="${idx}" rows="2" placeholder="문제 내용을 입력하세요">${escapeHtml(q.text||'')}</textarea>${choices}`;
+    questionsList.appendChild(div);
+  });
+  document.querySelectorAll('[data-field="text"]').forEach(el=>el.oninput=e=>state.questions[Number(el.dataset.idx)].text=e.target.value);
+  document.querySelectorAll('[data-field="choice"]').forEach(el=>el.oninput=e=>state.questions[Number(el.dataset.idx)].choices[Number(el.dataset.cidx)]=e.target.value);
+  document.querySelectorAll('[data-field="answer"]').forEach(el=>el.onchange=e=>state.questions[Number(el.dataset.idx)].answer=Number(e.target.value));
+}
+
 const PLAYER_SESSION_LATEST_KEY='remap_player_session_latest_v2';
 function playerSessionKey(roomCode,roundId){return `remap_player_session_v2_${String(roomCode||'').toUpperCase()}_${Number(roundId||0)}`;}
 function savePlayerSession(){
@@ -5230,38 +3440,61 @@ function leaveToHome(send=true){
 }
 document.getElementById('endHomeBtn').onclick=()=>leaveToHome(true);leaveBtn.onclick=()=>leaveToHome(true);if(topLeaveBtn)topLeaveBtn.onclick=async()=>{if(prepScreen.style.display==='flex'){await goBackToJoin();}else{leaveToHome(true);}};
 window.addEventListener('pagehide',()=>{if(state.pendingId&&state.roomCode&&!state.playerId){try{navigator.sendBeacon(`/api/room/cancel_prepare_beacon?code=${encodeURIComponent(state.roomCode)}&pending_id=${encodeURIComponent(state.pendingId)}`,'');}catch(e){}}});
-function resizeCanvas(){if(!state.settings)return;const w=Number(state.settings.map_width)||1060;const h=Number(state.settings.map_height)||612;if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;if(state.settings.background_data_url){if(!state.bgImage||state.bgImage.src!==state.settings.background_data_url){const img=new Image();img.onload=()=>{if(!state.gameLoopRunning)render();};img.src=state.settings.background_data_url;state.bgImage=img;}}else if(state.bgImage){state.bgImage=null;}}
+function resizeCanvas(){if(!state.settings)return;const w=Number(state.settings.map_width)||1060;const h=Number(state.settings.map_height)||612;if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;document.documentElement.style.setProperty('--map-aspect',String(w/h));if(state.settings.background_data_url){if(!state.bgImage||state.bgImage.src!==state.settings.background_data_url){const img=new Image();img.onload=()=>{if(!state.gameLoopRunning)render();};img.src=state.settings.background_data_url;state.bgImage=img;}}else if(state.bgImage){state.bgImage=null;}}
 function formatTime(sec){const m=Math.floor(sec/60);const s=sec%60;return `${m}:${String(s).padStart(2,'0')}`}
 function syncRenderPlayers(players){const seen=new Set();(players||[]).forEach(p=>{seen.add(p.id);const current=state.renderPlayers[p.id];if(current){current.targetX=p.x;current.targetY=p.y;current.nickname=p.nickname;current.color=p.color;current.team=p.team;current.state=p.state;current.direction=p.direction;current.score=p.score;}else{state.renderPlayers[p.id]={x:p.x,y:p.y,targetX:p.x,targetY:p.y,nickname:p.nickname,color:p.color,team:p.team,state:p.state,direction:p.direction,score:p.score,id:p.id};}});Object.keys(state.renderPlayers).forEach(id=>{if(!seen.has(id)){delete state.renderPlayers[id];}})}
 function getRenderablePlayers(){return state.players.map(p=>{const ghost=state.renderPlayers[p.id]||{x:p.x,y:p.y,targetX:p.x,targetY:p.y};const follow=0.50;ghost.x += (ghost.targetX-ghost.x)*follow;ghost.y += (ghost.targetY-ghost.y)*follow;state.renderPlayers[p.id]=Object.assign(ghost,{targetX:p.x,targetY:p.y,nickname:p.nickname,color:p.color,team:p.team,state:p.state,direction:p.direction,score:p.score,id:p.id});return {...p,x:ghost.x,y:ghost.y};});}
-function drawScene(){if(state.settings){resizeCanvas();}const hasMaze=(state.mapWalls||[]).length>0;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);if(state.bgImage&&state.bgImage.complete){ctx.drawImage(state.bgImage,0,0,canvas.width,canvas.height)}else{const bg=ctx.createLinearGradient(0,0,canvas.width,canvas.height);bg.addColorStop(0,'#eaf2ff');bg.addColorStop(.55,'#dbeafe');bg.addColorStop(1,'#cfe2ff');ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='rgba(255,255,255,.30)';ctx.fillRect(14,14,canvas.width-28,canvas.height-28)}drawGrid(hasMaze);drawWalls(state.mapWalls||[]);drawTreasureChests(state.treasureChests||[]);getRenderablePlayers().forEach(drawPlayer);}
-function renderHud(){const me=state.myPlayer;const teamMode=state.settings&&state.settings.game_mode==='team';const statusText=state.gameStatus==='running'?(me&&me.state==='battling'?'배틀 중':'이동 중'):state.gameStatus==='countdown'?'시작 준비':state.gameStatus==='finished'?'게임 종료':'준비 중';const rank=state.rankings.find(r=>r.player_id===state.playerId)?.rank||'-';topInfo.innerHTML=`<div class="statHero"><span class="mini">${escapeHtml(state.roomTitle||'ReMap')}</span><strong>${escapeHtml(me?me.nickname:'-')}</strong></div>${teamMode?`<div class="rankItem"><span>팀</span><strong>${escapeHtml(me&&me.team?me.team+'팀':'-')}</strong></div>`:''}<div class="rankItem"><span>점수</span><strong>${Number(me?me.score:0)}</strong></div><div class="rankItem"><span>현재 순위</span><strong>${escapeHtml(rank)}위</strong></div><div class="rankItem"><span>남은 시간</span><strong>${formatTime(state.remainingTime)}</strong></div><div class="rankItem"><span>상태</span><strong>${escapeHtml(statusText)}</strong></div>`;rankingList.innerHTML=state.rankings.length?state.rankings.map(r=>`<div class="rankItem"><span>${Number(r.rank)||'-'}. ${escapeHtml(r.nickname)}${teamMode&&r.team?` <span class=\"mini\">(${escapeHtml(r.team)})</span>`:''}</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">대기 중</div>';teamRankingList.innerHTML=teamMode?(state.teamRankings.length?state.teamRankings.map(r=>`<div class="rankItem"><span>${Number(r.rank)||'-'}. ${escapeHtml(r.team)}팀</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">팀 정보 없음</div>'):'<div class="mini">개인전 모드</div>';battleList.innerHTML=state.battles.length?state.battles.map(b=>`<div class="battleItem"><span>${(b.players||[]).map(escapeHtml).join(' vs ')}</span><strong>${Number(b.progress||0)}/${Number(b.total||0)}</strong></div>`).join(''):'<div class="mini">진행 중인 배틀 없음</div>';logList.innerHTML=state.logs.length?state.logs.slice().reverse().map(l=>`<div class="logItem"><span>${escapeHtml(l.time)}</span><span>${escapeHtml(l.message)}</span></div>`).join(''):'<div class="mini">아직 배틀 기록이 없습니다.</div>';}
+function drawScene(){
+  if(state.settings){resizeCanvas();}
+  const myId=state.playerId;
+  const teamMode=!!(state.settings&&state.settings.game_mode==='team');
+  const solved=new Set((state.myPlayer&&state.myPlayer.treasure_solved_ids)||[]);
+  RemapWorld.paintScene(ctx,{
+    width:canvas.width,height:canvas.height,
+    bgImage:state.bgImage,
+    walls:state.mapWalls||[],
+    chests:state.treasureChests||[],
+    solvedIds:solved,
+    players:getRenderablePlayers(),
+    time:(performance.now?performance.now():Date.now()),
+    playerOptions:function(p){
+      const isMe=!!myId&&p.id===myId;
+      const alreadyBattled=!isMe&&Array.isArray(p.battled_ids)&&p.battled_ids.includes(myId);
+      const bodyColor=alreadyBattled?'#94a3b8':(p.color||'#60a5fa');
+      return {isMe:isMe,alreadyBattled:alreadyBattled,bodyColor:bodyColor,
+              mascot:getPlayerMascot(bodyColor),
+              teamLabel:(teamMode&&p.team)?(' ['+p.team+']'):''};
+    }
+  });
+}
+function renderHud(){const me=state.myPlayer;const teamMode=state.settings&&state.settings.game_mode==='team';const statusText=state.gameStatus==='running'?(me&&me.state==='battling'?'배틀 중':'이동 중'):state.gameStatus==='countdown'?'시작 준비':state.gameStatus==='finished'?'게임 종료':'준비 중';const rank=state.rankings.find(r=>r.player_id===state.playerId)?.rank||'-';topInfo.innerHTML=`<div class="statHero"><span class="mini">${escapeHtml(state.roomTitle||'ReMap')}</span><strong>${escapeHtml(me?me.nickname:'-')}</strong></div>${teamMode?`<div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg>팀</span><strong>${escapeHtml(me&&me.team?me.team+'팀':'-')}</strong></div>`:''}<div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg>점수</span><strong>${Number(me?me.score:0)}</strong></div><div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>현재 순위</span><strong>${escapeHtml(rank)}위</strong></div><div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-timer"/></svg>남은 시간</span><strong>${formatTime(state.remainingTime)}</strong></div><div class="rankItem"><span><svg class="ic" aria-hidden="true"><use href="#ic-bolt"/></svg>상태</span><strong>${escapeHtml(statusText)}</strong></div>`;rankingList.innerHTML=state.rankings.length?state.rankings.map(r=>`<div class="rankItem"><span>${Number(r.rank)||'-'}. ${escapeHtml(r.nickname)}${teamMode&&r.team?` <span class=\"mini\">(${escapeHtml(r.team)})</span>`:''}</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">대기 중</div>';teamRankingList.innerHTML=teamMode?(state.teamRankings.length?state.teamRankings.map(r=>`<div class="rankItem"><span>${Number(r.rank)||'-'}. ${escapeHtml(r.team)}팀</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">팀 정보 없음</div>'):'<div class="mini">개인전 모드</div>';battleList.innerHTML=state.battles.length?state.battles.map(b=>`<div class="battleItem"><span>${(b.players||[]).map(escapeHtml).join(' vs ')}</span><strong>${Number(b.progress||0)}/${Number(b.total||0)}</strong></div>`).join(''):'<div class="empty">진행 중인 배틀 없음</div>';logList.innerHTML=state.logs.length?state.logs.slice().reverse().map(l=>`<div class="logItem"><span>${escapeHtml(l.time)}</span><span>${escapeHtml(l.message)}</span></div>`).join(''):'<div class="empty">아직 배틀 기록이 없습니다.</div>';}
 function render(){drawScene();renderHud();}
-function drawGrid(hasMaze=false){ctx.strokeStyle=hasMaze?'rgba(37,99,235,0.06)':'rgba(37,99,235,0.08)';for(let x=0;x<canvas.width;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}for(let y=0;y<canvas.height;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}}
 
-function drawWalls(walls){(walls||[]).forEach(w=>{const radius=Math.min(14,Math.min(w.w,w.h)*0.22);const g=ctx.createLinearGradient(w.x,w.y,w.x+w.w,w.y+w.h);g.addColorStop(0,'#7fb6ef');g.addColorStop(.55,'#5d8fda');g.addColorStop(1,'#4d78c6');ctx.save();ctx.shadowColor='rgba(59,130,246,0.18)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;ctx.fillStyle=g;roundRect(w.x,w.y,w.w,w.h,radius,true,false);ctx.restore();ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=2;roundRect(w.x,w.y,w.w,w.h,radius,false,true);ctx.fillStyle='rgba(255,255,255,.16)';roundRect(w.x+4,w.y+4,Math.max(8,w.w-8),Math.max(6,Math.min(w.h*0.24,16)),Math.max(4,radius*0.5),true,false);});ctx.lineWidth=1;}
 function hexToRgb(hex){const clean=(hex||'#60a5fa').replace('#','');const normalized=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;const n=parseInt(normalized,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}
 function darkenColor(hex, factor=0.22){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.max(0,Math.floor(r*(1-factor)))},${Math.max(0,Math.floor(g*(1-factor)))},${Math.max(0,Math.floor(b*(1-factor)))})`;}
 function lightenColor(hex, factor=0.18){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.min(255,Math.floor(r+(255-r)*factor))},${Math.min(255,Math.floor(g+(255-g)*factor))},${Math.min(255,Math.floor(b+(255-b)*factor))})`;}
 function alphaColor(hex, alpha){const {r,g,b}=hexToRgb(hex);return `rgba(${r},${g},${b},${alpha})`;}
 const playerMascotCache={};
 function getPlayerMascot(color){const key=normalizeCharacterColor(color);if(!playerMascotCache[key]){const img=new Image();img.onload=()=>render();img.onerror=()=>{playerMascotCache[key]=null;};img.src=buildCharacterSvgUrl(key);playerMascotCache[key]=img;}return playerMascotCache[key];}
-function drawTreasureChests(chests){const solvedIds=new Set((state.myPlayer&&state.myPlayer.treasure_solved_ids)||[]);(chests||[]).forEach(ch=>{const x=Number(ch.x||0),y=Number(ch.y||0);if(!x||!y)return;const solved=solvedIds.has(ch.id);ctx.save();ctx.translate(x,y);ctx.globalAlpha=solved?0.46:1;ctx.shadowColor=solved?'rgba(100,116,139,.18)':'rgba(146,64,14,.28)';ctx.shadowBlur=solved?3:10;ctx.shadowOffsetY=3;ctx.fillStyle=solved?'#64748b':'#b45309';ctx.fillRect(-15,-8,30,22);ctx.fillStyle=solved?'#cbd5e1':'#fbbf24';ctx.fillRect(-13,-6,26,18);ctx.fillStyle=solved?'#475569':'#92400e';ctx.fillRect(-16,-16,32,12);ctx.fillStyle=solved?'#e2e8f0':'#fde68a';ctx.fillRect(-13,-13,26,5);ctx.fillStyle=solved?'#334155':'#78350f';ctx.fillRect(-2,-16,4,34);ctx.fillStyle=solved?'#f8fafc':'#fef3c7';ctx.beginPath();ctx.arc(0,2,4,0,Math.PI*2);ctx.fill();ctx.fillStyle=solved?'#334155':'#78350f';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.fillText(solved?'✓':String(ch.index||''),0,5);ctx.restore();});}
-function drawPlayer(p){const size=30;const originalColor=p.color||'#60a5fa';const isMe=!!state.playerId&&p.id===state.playerId;const alreadyBattled=!isMe&&Array.isArray(p.battled_ids)&&p.battled_ids.includes(state.playerId);const bodyColor=alreadyBattled?'#94a3b8':originalColor;const mascot=getPlayerMascot(bodyColor);ctx.save();if(p.connected===false){ctx.globalAlpha=0.32}else if(p.connected===false){ctx.globalAlpha=0.32}else if(p.state==='battling'){ctx.globalAlpha=0.45}ctx.translate(p.x,p.y);if(isMe){ctx.save();ctx.globalAlpha=0.96;ctx.shadowColor='rgba(250,204,21,0.86)';ctx.shadowBlur=24;ctx.fillStyle='rgba(250,204,21,0.28)';ctx.beginPath();ctx.arc(0,0,size/2+13,0,Math.PI*2);ctx.fill();ctx.restore();}ctx.shadowColor='rgba(15,23,42,0.18)';ctx.shadowBlur=4;ctx.shadowOffsetY=1;if(mascot&&mascot.complete&&mascot.naturalWidth>0){ctx.drawImage(mascot,-size/2,-size/2,size,size);}else{ctx.fillStyle=bodyColor;ctx.beginPath();ctx.arc(0,0,size/2.4,0,Math.PI*2);ctx.fill();}ctx.shadowColor='transparent';if(alreadyBattled){ctx.save();ctx.lineWidth=1.8;ctx.strokeStyle='rgba(71,85,105,.72)';ctx.beginPath();ctx.arc(0,0,size/2+3,0,Math.PI*2);ctx.stroke();ctx.restore();}if(p.state==='battling'){ctx.beginPath();ctx.arc(0,0,size/2+4.8,0,Math.PI*2);ctx.strokeStyle='rgba(239,68,68,0.85)';ctx.lineWidth=2;ctx.stroke();}ctx.restore();ctx.fillStyle=isMe?'#92400e':'#173b7a';ctx.font=isMe?'bold 12px Arial':'12px Arial';ctx.textAlign='center';const teamLabel=(state.settings&&state.settings.game_mode==='team'&&p.team)?` [${p.team}]`:'';ctx.fillText(`${p.nickname}${teamLabel}`,p.x,p.y-24)}
+
 function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();if(fill)ctx.fill();if(stroke)ctx.stroke()}
 function gameLoop(ts=0){if(!state.gameLoopRunning){state.animationFrameId=null;return;}if(!state.lastFrameTs)state.lastFrameTs=ts;state.lastFrameTs=ts;if(gameScreen.style.display==='grid'){drawScene();}if(state.socket&&state.socket.readyState===1&&gameScreen.style.display==='grid'&&state.gameStatus!=='finished'&&state.gameStatus!=='countdown'){let dx=0,dy=0;if(state.keys['arrowleft']||state.keys['a']||state.keys['KeyA'])dx-=1;if(state.keys['arrowright']||state.keys['d']||state.keys['KeyD'])dx+=1;if(state.keys['arrowup']||state.keys['w']||state.keys['KeyW'])dy-=1;if(state.keys['arrowdown']||state.keys['s']||state.keys['KeyS'])dy+=1;if(state.touchDx||state.touchDy){dx=state.touchDx;dy=state.touchDy;}else{const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}}if(dx||dy){const now=performance.now?performance.now():Date.now();const moveInterval=1000/20;if(!state.lastMoveSentAt||now-state.lastMoveSentAt>=moveInterval){state.lastMoveSentAt=now;state.socket.send(JSON.stringify({type:'move',dx:Number(dx.toFixed(3)),dy:Number(dy.toFixed(3))}))}}else{state.lastMoveSentAt=0;}}state.animationFrameId=requestAnimationFrame(gameLoop)}
 window.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();if(k)state.keys[k]=true;if(e.code)state.keys[e.code]=true;});window.addEventListener('keyup',e=>{const k=(e.key||'').toLowerCase();if(k)state.keys[k]=false;if(e.code)state.keys[e.code]=false;});window.addEventListener('blur',()=>{state.keys={};});
 function setBattleProgress(index,total){const pct=total?Math.max(0,Math.min(100,((index-1)/total)*100)):0;if(battleProgressFill)battleProgressFill.style.width=pct+'%'}
-function showBattleIntro(msg){battleOverlay.style.display='flex';battleCard.className='intro';battleTitle.textContent='배틀 시작';battleMeta.textContent='잠시 후 문제가 나타납니다';battleTimer.textContent='VS';setBattleProgress(1,1);battleQuestion.className='battleVsStage';battleQuestion.innerHTML=`<div class="battleVsText">${escapeHtml(msg.me)} <span style="opacity:.72">VS</span> ${escapeHtml(msg.opponent)}</div><div class="battleVsSub">상대가 낸 문제를 풀어 승부를 겨뤄요</div>`;battleChoices.innerHTML='';clearInterval(state.timerHandle);state.lastBattleIntroTs=Date.now();}
-function startBattleQuestion(msg){const waitAfterIntro=Math.max(0,850-(Date.now()-(state.lastBattleIntroTs||0)));const waitAfterFeedback=Math.max(0,620-(Date.now()-(state.lastFeedbackTs||0)));const delay=Math.max(waitAfterIntro,waitAfterFeedback);if(delay>0){setTimeout(()=>startBattleQuestion(msg),delay);return;}state.currentBattle={battleId:msg.battle_id,index:msg.index,total:msg.total,remaining:msg.time_limit,startTs:Date.now(),answered:false};battleOverlay.style.display='flex';battleCard.className='';battleQuestion.className='battleQuestionBox';battleTitle.textContent=`${msg.opponent} 와 퀴즈 배틀`;battleMeta.textContent=`${msg.index}/${msg.total} 문제`;setBattleProgress(msg.index,msg.total);battleQuestion.textContent=msg.question.text;battleChoices.innerHTML='';msg.question.choices.forEach((c,i)=>{const btn=document.createElement('button');btn.className='choice';btn.dataset.index=String(i);btn.textContent=`${i+1}. ${c}`;btn.onclick=()=>submitAnswer(i);battleChoices.appendChild(btn)});updateBattleTimer();clearInterval(state.timerHandle);state.timerHandle=setInterval(()=>{if(!state.currentBattle)return;state.currentBattle.remaining-=1;updateBattleTimer();if(state.currentBattle.remaining<=0){clearInterval(state.timerHandle)}},1000)}
-function startTreasureQuestion(msg){state.currentBattle={mode:'treasure',chestId:msg.chest_id,index:1,total:1,remaining:msg.time_limit,startTs:Date.now(),answered:false};battleOverlay.style.display='flex';battleCard.className='';battleQuestion.className='battleQuestionBox';battleTitle.textContent='🎁 보물상자 문제';battleMeta.textContent=`보물상자 ${Number(msg.index)||''} · ${Number(msg.score||0)}점`;setBattleProgress(1,1);battleQuestion.textContent=msg.question.text;battleChoices.innerHTML='';msg.question.choices.forEach((c,i)=>{const btn=document.createElement('button');btn.className='choice';btn.dataset.index=String(i);btn.textContent=`${i+1}. ${c}`;btn.onclick=()=>submitAnswer(i);battleChoices.appendChild(btn)});updateBattleTimer();clearInterval(state.timerHandle);state.timerHandle=setInterval(()=>{if(!state.currentBattle)return;state.currentBattle.remaining-=1;updateBattleTimer();if(state.currentBattle.remaining<=0){clearInterval(state.timerHandle)}},1000)}
-function updateBattleTimer(){const remain=state.currentBattle?.remaining ?? 0;battleTimer.textContent=`⏱ ${remain}초`;if(state.currentBattle&&state.currentBattle.total){setBattleProgress(state.currentBattle.index,state.currentBattle.total)}}
+function showBattleIntro(msg){battleOverlay.style.display='flex';battleCard.className='intro';battleTitle.textContent='배틀 시작';battleMeta.textContent='잠시 후 문제가 나타납니다';battleTimer.textContent='VS';battleTimer.parentElement.classList.remove('hurry');setBattleProgress(1,1);battleQuestion.className='battleVsWrap';const myColor=(state.myPlayer&&state.myPlayer.color)||state.selectedColor||'#60a5fa';
+  const foe=(state.players||[]).find(p=>p.nickname===msg.opponent&&p.id!==state.playerId);
+  const foeColor=(foe&&foe.color)||'#ef4444';
+  const face=(c,n)=>`<div class="vsAvatar"><img src="${escapeHtml(buildCharacterSvgUrl(c))}" alt="${escapeHtml(n)} 캐릭터"></div>`;
+  battleQuestion.innerHTML=`<div class="battleVsStage"><div class="vsSide me">${face(myColor,msg.me)}<div class="vsName">${escapeHtml(msg.me)}</div><div class="vsRole">나</div></div><div class="vsStamp">VS</div><div class="vsSide foe">${face(foeColor,msg.opponent)}<div class="vsName">${escapeHtml(msg.opponent)}</div><div class="vsRole">상대</div></div></div><div class="battleVsSub">상대가 만든 문제를 풀어 승부를 겨뤄요</div>`;battleChoices.innerHTML='';clearInterval(state.timerHandle);state.lastBattleIntroTs=Date.now();}
+function startBattleQuestion(msg){const waitAfterIntro=Math.max(0,850-(Date.now()-(state.lastBattleIntroTs||0)));const waitAfterFeedback=Math.max(0,620-(Date.now()-(state.lastFeedbackTs||0)));const delay=Math.max(waitAfterIntro,waitAfterFeedback);if(delay>0){setTimeout(()=>startBattleQuestion(msg),delay);return;}state.currentBattle={battleId:msg.battle_id,index:msg.index,total:msg.total,remaining:msg.time_limit,startTs:Date.now(),answered:false};battleOverlay.style.display='flex';battleCard.className='';battleQuestion.className='battleQuestionBox';battleTitle.textContent=`${msg.opponent} 와 퀴즈 배틀`;battleMeta.textContent=`${msg.index}/${msg.total} 문제`;setBattleProgress(msg.index,msg.total);battleQuestion.textContent=msg.question.text;battleChoices.innerHTML='';msg.question.choices.forEach((c,i)=>{const btn=document.createElement('button');btn.className='choice';btn.dataset.index=String(i);btn.innerHTML=`<span class="choiceNo">${i+1}</span><span class="choiceText"></span>`;btn.querySelector('.choiceText').textContent=c;btn.onclick=()=>submitAnswer(i);battleChoices.appendChild(btn)});updateBattleTimer();clearInterval(state.timerHandle);state.timerHandle=setInterval(()=>{if(!state.currentBattle)return;state.currentBattle.remaining-=1;updateBattleTimer();if(state.currentBattle.remaining<=0){clearInterval(state.timerHandle)}},1000)}
+function startTreasureQuestion(msg){state.currentBattle={mode:'treasure',chestId:msg.chest_id,index:1,total:1,remaining:msg.time_limit,startTs:Date.now(),answered:false};battleOverlay.style.display='flex';battleCard.className='';battleQuestion.className='battleQuestionBox';battleTitle.textContent='보물상자 문제';battleMeta.textContent=`보물상자 ${Number(msg.index)||''} · ${Number(msg.score||0)}점`;setBattleProgress(1,1);battleQuestion.textContent=msg.question.text;battleChoices.innerHTML='';msg.question.choices.forEach((c,i)=>{const btn=document.createElement('button');btn.className='choice';btn.dataset.index=String(i);btn.innerHTML=`<span class="choiceNo">${i+1}</span><span class="choiceText"></span>`;btn.querySelector('.choiceText').textContent=c;btn.onclick=()=>submitAnswer(i);battleChoices.appendChild(btn)});updateBattleTimer();clearInterval(state.timerHandle);state.timerHandle=setInterval(()=>{if(!state.currentBattle)return;state.currentBattle.remaining-=1;updateBattleTimer();if(state.currentBattle.remaining<=0){clearInterval(state.timerHandle)}},1000)}
+function updateBattleTimer(){const remain=state.currentBattle?.remaining ?? 0;battleTimer.textContent=`${remain}초`;battleTimer.parentElement.classList.toggle('hurry',remain<=5&&remain>0);if(state.currentBattle&&state.currentBattle.total){setBattleProgress(state.currentBattle.index,state.currentBattle.total)}}
 function submitAnswer(selected){if(!state.currentBattle||!state.socket||state.currentBattle.answered)return;state.currentBattle.answered=true;const timeUsed=Math.min(state.settings.question_time_limit,Math.round((Date.now()-state.currentBattle.startTs)/1000));battleChoices.querySelectorAll('.choice').forEach(btn=>{btn.classList.add('locked');btn.disabled=true;if(Number(btn.dataset.index)===selected)btn.classList.add('selected');});if(state.currentBattle.mode==='treasure'){state.socket.send(JSON.stringify({type:'treasure_answer',chest_id:state.currentBattle.chestId,selected,time_used:timeUsed}));}else{state.socket.send(JSON.stringify({type:'answer',battle_id:state.currentBattle.battleId,selected,time_used:timeUsed}));}battleMeta.textContent='채점 중...';}
 function showAnswerFeedback(msg){state.lastFeedbackTs=Date.now();const selected=msg.selected;battleChoices.querySelectorAll('.choice').forEach(btn=>{const idx=Number(btn.dataset.index);if(selected!==null&&idx===Number(selected)){btn.classList.remove('selected');btn.classList.add(msg.correct?'correct':'wrong');}});battleEffect.textContent=msg.timed_out?'시간 초과!':msg.correct?'정답!':'오답!';battleEffect.className=msg.correct?'success':'error';if(state.effectTimer)clearTimeout(state.effectTimer);state.effectTimer=setTimeout(()=>{battleEffect.style.display='none';battleEffect.className='';},650);}
 function showBattleResult(msg){clearTimeout(state.autoResultHide);resultOverlay.style.display='flex';resultCard.className='resultCard '+(msg.result==='win'?'win':msg.result==='lose'?'lose':'draw');resultTitle.textContent=msg.result==='win'?'승리!':msg.result==='lose'?'패배':'무승부';resultText.innerHTML=`상대: <strong>${escapeHtml(msg.opponent)}</strong><br>내 정답: ${Number(msg.my_correct||0)} / 상대 정답: ${Number(msg.opponent_correct||0)}<br>현재 점수: <strong>${Number(msg.my_score||0)}</strong>`;battleOverlay.style.display='none';battleEffect.style.display='none';battleEffect.className='';state.currentBattle=null;resultConfirmBtn.onclick=()=>{resultOverlay.style.display='none'};state.autoResultHide=setTimeout(()=>{resultOverlay.style.display='none'},2800)}
 function showTreasureResult(msg){clearTimeout(state.autoResultHide);resultOverlay.style.display='flex';resultCard.className='resultCard '+(msg.correct?'win':'lose');resultTitle.textContent=msg.correct?'O 보물상자 획득 성공':'X 보물상자 획득 실패';const line=msg.correct?`+${Number(msg.points||0)}점 획득`:(msg.timed_out?'시간 초과':'정답: '+escapeHtml(msg.answer_text||''));resultText.innerHTML=`보물상자 ${Number(msg.chest_index)||''}<br><strong>${line}</strong><br>현재 점수: <strong>${Number(msg.score||0)}</strong>`;battleOverlay.style.display='none';battleEffect.style.display='none';battleEffect.className='';state.currentBattle=null;resultConfirmBtn.onclick=()=>{resultOverlay.style.display='none'};state.autoResultHide=setTimeout(()=>{resultOverlay.style.display='none'},2800)}
 function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]))}
-function ordinalMedal(rank){return rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':'🏅'}
+function ordinalMedal(rank){return rank===1?'<svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>':rank<=3?'<svg class="ic" aria-hidden="true"><use href="#ic-medal"/></svg>':'<svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg>'}
 function normalizeCharacterColor(color){const raw=String(color||'').trim();const cleaned=raw.replace(/[^0-9a-fA-F]/g,'');if(cleaned.length===3){return cleaned.split('').map(ch=>ch+ch).join('').toLowerCase();}if(cleaned.length>=6){return cleaned.slice(0,6).toLowerCase();}return '60a5fa';}
 function buildCharacterSvgUrl(color){return `/character/${normalizeCharacterColor(color)}.svg`; }
 function applyPodiumMascotTint(winnerColor){
@@ -5277,12 +3510,12 @@ function applyPodiumMascotTint(winnerColor){
 }
 function podiumSlot(player,rank){
   if(!player){return `<div class="podiumSpot rank${rank}"><div class="emptyPodium">${rank}위<br>참가자 없음</div></div>`}
-  const team=player.team?`<div class="podiumMeta">${escapeHtml(player.team)}팀 · 정답 ${player.correct_count??0}개</div>`:`<div class="podiumMeta">정답 ${player.correct_count??0}개 · 배틀 ${player.battles_played??0}회</div>`;
+  const team=`<div class="podiumMeta">${player.team?escapeHtml(player.team)+'팀 · ':''}정답 ${player.correct_count??0}개</div>${wdlChips(player)}`;
   const bodyColor=player.color||'#60a5fa';
   const darkColor=darkenColor(bodyColor,0.48);
   const lightColor=lightenColor(bodyColor,0.18);
   return `<div class="podiumSpot rank${rank}">
-    ${rank===1?'<div class="winnerGlow"></div><div class="winnerCrown" aria-hidden="true">👑</div><div class="winnerConfetti"><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span></div>':''}
+    ${rank===1?'<div class="winnerGlow"></div><div class="winnerCrown" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-crown"/></svg></div><div class="winnerConfetti"><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span><span class="confettiPiece"></span></div>':''}
     <div class="podiumCharacter" style="--pc:${escapeHtml(bodyColor)};--pc-dark:${escapeHtml(darkColor)};--pc-light:${escapeHtml(lightColor)}" aria-label="${escapeHtml(player.nickname)} 캐릭터">
       <img class="podiumCharacterImg" src="${escapeHtml(buildCharacterSvgUrl(bodyColor))}" data-color="${escapeHtml(bodyColor)}" alt="${escapeHtml(player.nickname)} 캐릭터">
     </div>
@@ -5294,6 +3527,16 @@ function podiumSlot(player,rank){
   </div>`;
 }
 
+function wdlChips(p){
+  const w=Number(p.wins||0),d=Number(p.draws||0),l=Number(p.losses||0);
+  return `<span class="wdl" title="승 ${w} · 무 ${d} · 패 ${l}"><b class="w">${w}승</b><b class="d">${d}무</b><b class="l">${l}패</b></span>`;
+}
+function renderScoreRule(rule){
+  const box=document.getElementById('scoreRuleStrip');
+  if(!box)return;
+  const r=rule||{win:3,draw:1,lose:0};
+  box.innerHTML=`<span>점수 규칙</span><b class="win">승리 ${Number(r.win)}점</b><span>·</span><b class="draw">무승부 ${Number(r.draw)}점</b><span>·</span><b class="lose">패배 ${Number(r.lose)}점</b><span>→ 최종 점수 = 승리 수 × ${Number(r.win)} + 무승부 수 × ${Number(r.draw)}</span>`;
+}
 function showEndScreen(payload){
   const teamRanks=payload.team_rankings||[];
   const rankings=payload.rankings||[];
@@ -5309,20 +3552,21 @@ function showEndScreen(payload){
   resultOverlay.style.display='none';
   countDownSafeHide();
   endScreen.style.display='block';document.body.classList.add('show-top-leave');
+  renderScoreRule(payload.score_rule);
   const byRank={};
   rankings.slice(0,3).forEach(r=>{byRank[Number(r.rank)]=r});
-  const podiumHtml=rankings.length?`<h3 class="awardSectionTitle">개인 시상대</h3><div class="podiumStage">${podiumSlot(byRank[2],2)}${podiumSlot(byRank[1],1)}${podiumSlot(byRank[3],3)}</div>`:`<h3 class="awardSectionTitle">개인 시상대</h3><div class="emptyPodium">아직 결과가 없습니다.</div>`;
-  const fullList=playerStats.map((p,idx)=>`<div class="rankItem"><span>${idx+1}. ${escapeHtml(p.nickname)}${p.team?` <span class="mini">(${escapeHtml(p.team)})</span>`:''}<br><span class="mini">정답 ${p.correct_count}/${p.answer_count} · 배틀 ${p.battles_played}회</span></span><strong>${Number(p.score||0)}점</strong></div>`).join('')||'<div class="mini">참가자 기록이 없습니다.</div>';
-  document.getElementById('finalRanks').innerHTML=podiumHtml+`<h3 class="awardSectionTitle" style="margin-top:16px">전체 개인 순위</h3><div class="fullRankList">${fullList}</div>`;
+  const podiumHtml=rankings.length?`<h3 class="awardSectionTitle"><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>개인 시상대</h3><div class="podiumStage">${podiumSlot(byRank[2],2)}${podiumSlot(byRank[1],1)}${podiumSlot(byRank[3],3)}</div>`:`<h3 class="awardSectionTitle"><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>개인 시상대</h3><div class="emptyPodium">아직 결과가 없습니다.</div>`;
+  const fullList=playerStats.map((p,idx)=>`<div class="rankItem"><span>${idx+1}. ${escapeHtml(p.nickname)}${p.team?` <span class="mini">(${escapeHtml(p.team)})</span>`:''}${wdlChips(p)}<br><span class="mini">정답 ${p.correct_count}/${p.answer_count} · 배틀 ${p.battles_played}회</span></span><strong>${Number(p.score||0)}점</strong></div>`).join('')||'<div class="empty">참가자 기록이 없습니다.</div>';
+  document.getElementById('finalRanks').innerHTML=podiumHtml+`<h3 class="awardSectionTitle" style="margin-top:16px"><svg class="ic" aria-hidden="true"><use href="#ic-list"/></svg>전체 개인 순위</h3><div class="fullRankList">${fullList}</div>`;
   const winnerColor=(byRank[1]&&byRank[1].color)||'#60a5fa';
   applyPodiumMascotTint(winnerColor);
-  document.getElementById('finalTeamRanks').innerHTML=winner?`<div class="teamAwardBanner"><div class="teamAwardIcon">🏆</div><div class="teamAwardText"><span class="mini">팀전 우승</span><strong>${escapeHtml(winner.team)}팀</strong><span>${Number(winner.score||0)}점으로 우승!</span></div></div>`:`<div class="teamAwardBanner"><div class="teamAwardIcon">🎮</div><div class="teamAwardText"><span class="mini">게임 모드</span><strong>개인전 결과</strong><span>개인 순위와 MVP를 확인해요.</span></div></div>`;
+  document.getElementById('finalTeamRanks').innerHTML=winner?`<div class="teamAwardBanner"><div class="teamAwardIcon"><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg></div><div class="teamAwardText"><span class="mini">팀전 우승</span><strong>${escapeHtml(winner.team)}팀</strong><span>${Number(winner.score||0)}점으로 우승!</span></div></div>`:`<div class="teamAwardBanner"><div class="teamAwardIcon"><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg></div><div class="teamAwardText"><span class="mini">게임 모드</span><strong>개인전 결과</strong><span>개인 순위와 MVP를 확인해요.</span></div></div>`;
   const teamList=teamRanks.length?teamRanks.map(r=>`<div class="rankItem"><span>${r.rank}. ${escapeHtml(r.team)}팀</span><strong>${Number(r.score||0)}점</strong></div>`).join(''):'<div class="mini">팀전 순위 없음</div>';
-  const mvpHtml=`<h3 class="awardSectionTitle">MVP</h3><div class="mvpGrid">
-    <div class="mvpCard"><div class="mvpIcon">👑</div><div class="mvpText"><b>${mvp?escapeHtml(mvp.nickname):'-'}</b><span>최고 점수 MVP · ${mvp?Number(mvp.score||0):0}점</span></div></div>
-    <div class="mvpCard"><div class="mvpIcon">✅</div><div class="mvpText"><b>${best?escapeHtml(best.nickname):'-'}</b><span>가장 많이 맞힌 학생 · ${best?Number(best.correct_count||0):0}개</span></div></div>
-    <div class="mvpCard"><div class="mvpIcon">⚔️</div><div class="mvpText"><b>${most?escapeHtml(most.nickname):'-'}</b><span>가장 많은 배틀 · ${most?Number(most.battles_played||0):0}회</span></div></div>
-  </div><h3 class="awardSectionTitle" style="margin-top:14px">팀 순위</h3><div>${teamList}</div>`;
+  const mvpHtml=`<h3 class="awardSectionTitle"><svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg>MVP</h3><div class="mvpGrid">
+    <div class="mvpCard"><div class="mvpIcon"><svg class="ic" aria-hidden="true"><use href="#ic-crown"/></svg></div><div class="mvpText"><b>${mvp?escapeHtml(mvp.nickname):'-'}</b><span>최고 점수 MVP · ${mvp?Number(mvp.score||0):0}점</span></div></div>
+    <div class="mvpCard"><div class="mvpIcon"><svg class="ic" aria-hidden="true"><use href="#ic-target"/></svg></div><div class="mvpText"><b>${best?escapeHtml(best.nickname):'-'}</b><span>가장 많이 맞힌 학생 · ${best?Number(best.correct_count||0):0}개</span></div></div>
+    <div class="mvpCard"><div class="mvpIcon"><svg class="ic" aria-hidden="true"><use href="#ic-swords"/></svg></div><div class="mvpText"><b>${most?escapeHtml(most.nickname):'-'}</b><span>가장 많은 배틀 · ${most?Number(most.battles_played||0):0}회</span></div></div>
+  </div><h3 class="awardSectionTitle" style="margin-top:14px"><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg>팀 순위</h3><div>${teamList}</div>`;
   document.getElementById('finalMvp').innerHTML=mvpHtml;
   document.getElementById('finalLogs').innerHTML=logs.length?logs.slice().reverse().map(l=>`<div class="logItem"><span>${escapeHtml(l.time)}</span><span>${escapeHtml(l.message)}</span></div>`).join(''):'<div class="mini">배틀 기록 없음</div>';
   statusBar.textContent='[현재상황: 게임 종료]';
@@ -5333,7 +3577,6 @@ function countDownSafeHide(){try{countdownOverlay.style.display='none';}catch(e)
 </html>
 """
 
-
 TEACHER_HTML = """
 <!doctype html>
 <html lang='ko'>
@@ -5342,918 +3585,39 @@ TEACHER_HTML = """
 <meta name='viewport' content='width=device-width, initial-scale=1'/>
 <title>ReMap 교사</title>
 <style>
-:root{
-  --bg0:#06111f;
-  --bg1:#071b35;
-  --bg2:#0b2852;
-  --card:rgba(15,31,58,.74);
-  --card2:rgba(12,26,48,.86);
-  --line:rgba(148,197,255,.22);
-  --line2:rgba(255,255,255,.12);
-  --text:#eef7ff;
-  --muted:#9fb7d5;
-  --blue:#38bdf8;
-  --blue2:#2563eb;
-  --cyan:#22d3ee;
-  --violet:#8b5cf6;
-  --pink:#ec4899;
-  --green:#22c55e;
-  --red:#ef4444;
-  --amber:#f59e0b;
-}
-html,body{margin:0;height:100%;font-family:Arial,"Malgun Gothic",sans-serif;background:var(--bg0);color:var(--text);overflow:hidden}*{box-sizing:border-box}
-body{display:flex;flex-direction:column;background:
-  radial-gradient(circle at 18% 8%,rgba(56,189,248,.22),transparent 32%),
-  radial-gradient(circle at 82% 16%,rgba(139,92,246,.20),transparent 30%),
-  radial-gradient(circle at 55% 92%,rgba(34,211,238,.13),transparent 36%),
-  linear-gradient(135deg,var(--bg0),var(--bg1) 48%,var(--bg2));
-}
-button,input{font:inherit;border-radius:14px;border:1px solid var(--line);padding:10px 12px;background:rgba(255,255,255,.08);color:var(--text);outline:none}
-input{width:100%;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
-input:focus{border-color:rgba(56,189,248,.72);box-shadow:0 0 0 3px rgba(56,189,248,.14)}
-button{cursor:pointer;border:none;color:#fff;font-weight:900;background:linear-gradient(135deg,#38bdf8,#2563eb 58%,#7c3aed);box-shadow:0 14px 30px rgba(37,99,235,.22);transition:.16s ease transform,.16s ease filter,.16s ease box-shadow}
-button:hover{transform:translateY(-1px);filter:brightness(1.07);box-shadow:0 18px 36px rgba(56,189,248,.25)}
-button:active{transform:translateY(0)}button:disabled{opacity:.58;cursor:not-allowed;transform:none;filter:none}
-button.danger{background:linear-gradient(135deg,#fb7185,#ef4444 58%,#b91c1c);box-shadow:0 14px 30px rgba(239,68,68,.20)}
-button.ghost{background:rgba(255,255,255,.08);color:#dff4ff;border:1px solid var(--line);box-shadow:none}
-button.soft{background:linear-gradient(135deg,rgba(34,211,238,.28),rgba(139,92,246,.26));color:#eaf8ff;border:1px solid var(--line);box-shadow:none}
-.topbar{height:64px;background:rgba(6,17,31,.78);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;gap:14px;backdrop-filter:blur(16px);box-shadow:0 12px 34px rgba(0,0,0,.22);z-index:5;position:relative}
-.brand{font-weight:1000;font-size:20px;letter-spacing:.2px;background:linear-gradient(135deg,#eff6ff,#38bdf8 45%,#a78bfa);-webkit-background-clip:text;color:transparent;text-shadow:0 0 24px rgba(56,189,248,.14)}
-.roomTitle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,58vw);font-weight:1000;text-align:center;font-size:32px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffffff!important;text-shadow:0 3px 12px rgba(255,255,255,.38),0 0 22px rgba(255,255,255,.22);letter-spacing:.8px;pointer-events:none;}
-.statusBadge{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:linear-gradient(135deg,rgba(34,211,238,.20),rgba(59,130,246,.22));border:1px solid rgba(125,211,252,.38);color:#dff9ff;font-size:12px;font-weight:1000;box-shadow:0 0 24px rgba(34,211,238,.12)}
-.statusBadge::before{content:"";width:8px;height:8px;border-radius:999px;background:#22c55e;box-shadow:0 0 14px rgba(34,197,94,.85)}
-.statusBadge.status-running{background:linear-gradient(135deg,#16a34a,#22c55e)!important;border-color:rgba(187,247,208,.88)!important;color:#ffffff!important;box-shadow:0 0 28px rgba(34,197,94,.36),0 10px 24px rgba(22,163,74,.22)!important}
-.statusBadge.status-running::before{background:#dcfce7!important;box-shadow:0 0 16px rgba(220,252,231,.95)!important}
-.statusBadge.status-finished{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;border-color:rgba(254,202,202,.88)!important;color:#ffffff!important;box-shadow:0 0 28px rgba(239,68,68,.36),0 10px 24px rgba(185,28,28,.22)!important}
-.statusBadge.status-finished::before{background:#fee2e2!important;box-shadow:0 0 16px rgba(254,226,226,.95)!important}
-.statusBadge.status-waiting{background:linear-gradient(135deg,#facc15,#f59e0b)!important;border-color:rgba(254,240,138,.92)!important;color:#172033!important;box-shadow:0 0 28px rgba(245,158,11,.34),0 10px 24px rgba(180,83,9,.18)!important}
-.statusBadge.status-waiting::before{background:#14532d!important;box-shadow:0 0 12px rgba(20,83,45,.55)!important}
-.mini{font-size:12px;color:var(--muted);line-height:1.45}.sectionTitle{margin:0 0 10px;color:#f4fbff;font-size:16px}.panel{background:linear-gradient(180deg,rgba(255,255,255,.095),rgba(255,255,255,.052));border:1px solid var(--line);border-radius:22px;padding:14px;box-shadow:0 18px 44px rgba(0,0,0,.20);backdrop-filter:blur(14px)}
-.item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);color:#dceeff}.item:last-child{border-bottom:none}.item span:first-child{color:#b7c9e2}.item strong{color:#fff}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#createScreen{height:calc(100vh - 64px);display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow:auto}.createCard{width:min(980px,96vw);background:linear-gradient(180deg,rgba(15,31,58,.86),rgba(10,24,45,.88));border:1px solid var(--line);border-radius:28px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.08);position:relative;overflow:hidden}.createCard::before{content:"";position:absolute;inset:-1px;background:radial-gradient(circle at 12% 0,rgba(56,189,248,.18),transparent 28%),radial-gradient(circle at 88% 18%,rgba(236,72,153,.12),transparent 25%);pointer-events:none}.createCard>*{position:relative}.createCard h1{margin:0 0 8px 0;font-size:30px;color:#fff}.createGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}.field{margin-top:0}.field label{display:block;font-size:12px;color:#b8cce8;margin-bottom:6px;font-weight:800}.full{grid-column:1/-1}
-.modeButtons{display:grid;grid-template-columns:1fr 1fr;gap:9px}.modeBtn,.mapBtn{background:rgba(255,255,255,.07);color:#dff4ff;border:1px solid var(--line);box-shadow:none;text-align:center}.modeBtn.active,.mapBtn.active{background:linear-gradient(135deg,rgba(34,211,238,.95),rgba(37,99,235,.96) 58%,rgba(124,58,237,.96));border-color:rgba(125,211,252,.65);color:#fff;box-shadow:0 16px 34px rgba(37,99,235,.24)}
-.mapButtons{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mapBtn{padding:14px 12px}.mapBtn small{display:block;margin-top:4px;font-weight:700;color:#aecaec}.mapBtn.active small{color:#eaf8ff}.helpBox{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:18px;padding:13px;color:#deefff}.teamLegend{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.teamChip{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:12px;font-weight:900}.createActions{display:flex;gap:10px;margin-top:18px}.createActions button{flex:1;height:48px}.teacherCredit{margin-top:16px;text-align:right;color:#35516f;font-size:13px;font-weight:900;line-height:1.55;letter-spacing:-.2px}.teacherCredit div{white-space:normal}.teacherCredit b{color:#0f2544}.teacherCredit .creditHeadline{color:#0f2544;font-size:14px;font-weight:1000}.teacherCredit .creditSubtitle{margin-top:2px;color:#234f7d;font-size:12px;font-weight:900}.teacherCredit .creditScope{margin-top:2px;color:#52708f;font-size:11px;font-weight:900}
-#operateScreen{height:calc(100vh - 64px);display:none;grid-template-rows:auto 1fr;gap:12px;padding:12px;overflow:hidden}.opHeader{display:grid;grid-template-columns:520px minmax(0,1fr);gap:12px;align-items:stretch}.codeBox{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:172px}.codeTextBlock{min-width:0;flex:1}.codeValue{font-size:54px;letter-spacing:7px;font-weight:1000;color:#fff;line-height:1;text-shadow:0 0 22px rgba(56,189,248,.34)}.joinUrl{margin-top:10px;font-size:12px;line-height:1.35;color:#173b7a;font-weight:900;word-break:break-all;background:rgba(226,238,255,.92);border:1px solid rgba(91,141,204,.30);border-radius:12px;padding:8px 10px}.qrPanel{display:flex;flex-direction:column;align-items:center;gap:7px;flex:0 0 auto}.joinQr{display:block;width:132px;height:132px;padding:8px;border-radius:18px;background:#fff;border:1px solid rgba(15,31,58,.16);box-shadow:0 14px 30px rgba(15,31,58,.18);object-fit:contain;cursor:pointer;transition:.16s ease transform,.16s ease box-shadow}.joinQr:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 18px 36px rgba(15,31,58,.24)}.qrCaption{font-size:11px;font-weight:900;color:#173b7a;text-align:center}.qrModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(3,7,18,.72);backdrop-filter:blur(10px);z-index:1000}.qrModal.show{display:flex}.qrModalCard{width:min(560px,92vw);background:linear-gradient(180deg,#ffffff,#eaf4ff);border:1px solid rgba(148,197,255,.55);border-radius:30px;padding:22px;box-shadow:0 34px 100px rgba(0,0,0,.42);position:relative;text-align:center}.qrModalClose{position:absolute;right:14px;top:14px;width:42px;height:42px;border-radius:999px;border:1px solid rgba(15,31,58,.12);background:#ffffff;color:#10233f;font-size:28px;line-height:1;font-weight:900;box-shadow:0 10px 24px rgba(15,31,58,.12);cursor:pointer}.qrModalClose:hover{background:#eff6ff}.qrModalTitle{font-size:24px;font-weight:1000;color:#10233f;margin:4px 46px 6px}.qrModalCode{font-size:46px;letter-spacing:8px;font-weight:1000;color:#0f2d59;margin-bottom:10px}.qrModalImg{display:block;width:min(390px,72vw);height:min(390px,72vw);object-fit:contain;background:#fff;border-radius:24px;border:1px solid rgba(15,31,58,.12);padding:16px;margin:0 auto;box-shadow:0 18px 46px rgba(15,31,58,.16)}.qrModalUrl{margin:13px auto 0;max-width:460px;font-size:13px;line-height:1.4;color:#173b7a;font-weight:900;word-break:break-all;background:#f3f8ff;border:1px solid rgba(91,141,204,.24);border-radius:14px;padding:10px}.qrModalHint{margin-top:10px;color:#4b6385;font-size:13px;font-weight:800}.codeTag{padding:7px 10px;border-radius:999px;background:rgba(34,211,238,.15);border:1px solid rgba(125,211,252,.28);font-size:12px;color:#bdefff;font-weight:900}.summaryPanel{padding:10px!important;align-self:stretch;display:flex;flex-direction:column;gap:10px;min-height:172px}.headerMeta{display:grid;grid-template-columns:1.05fr .8fr .9fr 1.4fr .85fr;gap:8px;height:auto}.miniCard{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:14px;padding:8px 10px;min-width:0;min-height:60px;display:flex;flex-direction:column;justify-content:center}.miniCard strong{display:block;font-size:17px;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.miniCard.primary strong{font-size:20px}.miniCard.compact strong{font-size:16px}.opButtons{display:grid;grid-template-columns:1fr 1fr 1fr 1.15fr 1fr;gap:8px;margin-top:auto}.opButtons.hasCeremony{grid-template-columns:1fr 1fr 1fr 1fr 1.15fr 1fr}.ceremonyBtn{display:none;background:linear-gradient(135deg,#fbbf24,#f59e0b)!important;color:#172033!important;box-shadow:0 12px 24px rgba(245,158,11,.22)!important}.ceremonyBtn.show{display:block!important}.opButtons button{min-height:44px;padding:8px 10px;font-size:15px;line-height:1.2}.opButtons #endBtn{box-shadow:0 12px 24px rgba(220,38,38,.16)}
-.opMain{display:grid;grid-template-columns:310px minmax(0,1fr) 330px;gap:12px;min-height:0}.col{min-height:0;overflow:auto;padding-right:2px}.col .panel{margin-bottom:10px}.centerCol{min-width:0;min-height:0;display:flex}.mapPanel{width:100%;min-width:0;min-height:0;display:flex;flex-direction:column;padding:15px}.mapHeader{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px}.mapTitleWrap h3{margin:0;color:#fff}.mapTitleWrap .mini{margin-top:3px}.mapWrap{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;background:linear-gradient(180deg,rgba(10,28,54,.74),rgba(8,20,38,.80));border:1px solid rgba(255,255,255,.09);border-radius:20px;padding:10px;position:relative;overflow:hidden}.mapWrap::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(56,189,248,.10),transparent 45%);pointer-events:none}canvas{position:relative;max-width:100%;max-height:100%;border:2px solid rgba(125,211,252,.38);border-radius:20px;background:#d5e4f7;box-shadow:0 26px 60px rgba(0,0,0,.32),0 0 0 8px rgba(255,255,255,.035)}#teacherCanvas{transform:scale(var(--teacher-map-scale,1));transform-origin:center center;transition:transform .12s ease}.teacherMapZoomControls{position:absolute;right:12px;bottom:12px;z-index:18;display:none;align-items:center;gap:6px;padding:6px;border-radius:999px;background:rgba(238,247,255,.92);border:1px solid rgba(125,211,252,.45);box-shadow:0 10px 24px rgba(15,31,58,.20);backdrop-filter:blur(10px)}.teacherMapZoomControls button{width:34px;height:30px;min-height:30px;padding:0;border-radius:999px;background:linear-gradient(135deg,#eef6ff,#dbeafe);color:#12315a;font-weight:1000;box-shadow:none}.teacherMapZoomControls span{min-width:44px;text-align:center;color:#12315a;font-weight:1000;font-size:12px}
-.pillState{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.28);color:#bbf7d0;font-size:12px;font-weight:900}.submitDone{color:#86efac!important}.submitWait{color:#fca5a5!important}
-@media(max-width:1180px){html,body{overflow:auto}.opHeader,.opMain{grid-template-columns:1fr}#operateScreen{overflow:auto}.centerCol{min-height:560px}.summaryPanel{min-height:auto}.headerMeta{grid-template-columns:repeat(2,1fr)}.createGrid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.opButtons{grid-template-columns:1fr 1fr}.createActions{flex-direction:column}.codeBox{align-items:center}.qrPanel{align-self:center}.joinQr{width:138px;height:138px}}@media(max-width:640px){.codeBox{flex-direction:column;text-align:center}.codeValue{font-size:48px}.headerMeta{grid-template-columns:1fr 1fr}.miniCard{min-height:54px}.opButtons{grid-template-columns:1fr}}
-
-
-/* ===== ReMap contrast patch: bright content cards on dark gradient background ===== */
-.card,
-.createCard{
-  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(235,244,255,.95))!important;
-  border:1px solid rgba(148,197,255,.48)!important;
-  color:#10233f!important;
-  box-shadow:0 26px 70px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.95)!important;
-}
-.card::before,
-.createCard::before{
-  background:radial-gradient(circle at 10% 0,rgba(56,189,248,.16),transparent 30%),radial-gradient(circle at 90% 12%,rgba(139,92,246,.12),transparent 30%)!important;
-}
-.card h1,
-.createCard h1{
-  color:#0f2a4d!important;
-}
-.card .mini,
-.createCard .mini,
-.panel .mini,
-.miniCard .mini,
-.helpBox .mini{
-  color:#5b718f!important;
-}
-.panel,
-.infoCard,
-.miniCard,
-.helpBox,
-#questionsList .qitem{
-  background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(225,237,252,.82))!important;
-  border:1px solid rgba(91,141,204,.28)!important;
-  color:#10233f!important;
-  box-shadow:0 14px 34px rgba(15,31,58,.10)!important;
-}
-.panel h3,
-.sectionTitle,
-.mapTitleWrap h3{
-  color:#12315a!important;
-}
-.label,
-.field label,
-.item span:first-child,
-.rankItem span:first-child,
-.battleItem span:first-child,
-.logItem span:first-child{
-  color:#526a8a!important;
-}
-.value,
-.item strong,
-.rankItem strong,
-.battleItem strong,
-.statHero strong,
-.miniCard strong,
-.codeValue{
-  color:#0f2544!important;
-  text-shadow:none!important;
-}
-.item,
-.rankItem,
-.battleItem,
-.logItem{
-  color:#173455!important;
-  border-bottom:1px solid rgba(91,141,204,.18)!important;
-}
-input,
-textarea,
-select{
-  background:rgba(255,255,255,.82)!important;
-  border:1px solid rgba(91,141,204,.35)!important;
-  color:#10233f!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.92)!important;
-}
-input::placeholder,
-textarea::placeholder{
-  color:rgba(82,106,138,.68)!important;
-}
-input:focus,
-textarea:focus,
-select:focus{
-  border-color:rgba(37,99,235,.62)!important;
-  box-shadow:0 0 0 3px rgba(37,99,235,.14), inset 0 1px 0 rgba(255,255,255,.95)!important;
-}
-button.ghost,
-button.soft,
-.modeBtn,
-.mapBtn,
-.teamBtn{
-  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(226,238,255,.86))!important;
-  color:#12315a!important;
-  border:1px solid rgba(91,141,204,.34)!important;
-}
-button.ghost:hover,
-button.soft:hover,
-.modeBtn:hover,
-.mapBtn:hover,
-.teamBtn:hover{
-  filter:brightness(1.02)!important;
-}
-.modeBtn.active,
-.mapBtn.active,
-.teamBtn.active{
-  background:linear-gradient(135deg,#38bdf8,#2563eb 58%,#7c3aed)!important;
-  color:#fff!important;
-  border-color:rgba(37,99,235,.50)!important;
-}
-.badge,
-.codeTag,
-.teamChip{
-  background:rgba(14,116,144,.10)!important;
-  border:1px solid rgba(14,116,144,.22)!important;
-  color:#0f5f78!important;
-}
-.statHero{
-  background:linear-gradient(135deg,rgba(224,242,254,.92),rgba(226,232,255,.90))!important;
-  border:1px solid rgba(91,141,204,.25)!important;
-}
-#mapWrap,
-.mapWrap{
-  background:linear-gradient(180deg,rgba(235,245,255,.88),rgba(213,228,247,.82))!important;
-  border:1px solid rgba(91,141,204,.25)!important;
-}
-#mapWrap::before,
-.mapWrap::before{
-  background:radial-gradient(circle at 50% 50%,rgba(56,189,248,.12),transparent 45%)!important;
-}
-.pillState,
-.teamPill{
-  background:rgba(34,197,94,.12)!important;
-  border:1px solid rgba(34,197,94,.26)!important;
-  color:#15803d!important;
-}
-.submitDone{color:#15803d!important}.submitWait{color:#b91c1c!important}
-.colorBtn{border-color:rgba(15,31,58,.18)!important}
-
-
-/* ===== ReMap hierarchy contrast refinement =====
-   Dark background -> bright main card -> darker section panels -> bright inner cells.
-   This keeps the big container easy to see while restoring clear boundaries inside it. */
-.card,
-.createCard{
-  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(231,241,255,.96))!important;
-  border:1px solid rgba(191,219,254,.72)!important;
-  color:#0f2544!important;
-}
-.panel,
-.helpBox,
-.miniCard,
-.studentMapPanel,
-.mapPanel{
-  background:linear-gradient(145deg,rgba(34,58,92,.94),rgba(19,42,72,.92))!important;
-  border:1px solid rgba(96,165,250,.38)!important;
-  color:#eef7ff!important;
-  box-shadow:0 18px 44px rgba(15,31,58,.20)!important;
-}
-.panel h3,
-.sectionTitle,
-.mapTitleWrap h3{
-  color:#f8fbff!important;
-}
-.panel .mini,
-.helpBox .mini,
-.miniCard .mini,
-.mapTitleWrap .mini{
-  color:#c7d8ee!important;
-}
-.infoCard,
-#questionsList .qitem,
-.item,
-.rankItem,
-.battleItem,
-.logItem,
-.statHero{
-  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(230,241,255,.90))!important;
-  border:1px solid rgba(147,197,253,.46)!important;
-  color:#10233f!important;
-  box-shadow:0 10px 26px rgba(15,31,58,.10)!important;
-}
-.infoGrid .infoCard{
-  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(221,236,255,.92))!important;
-}
-.label,
-.field label,
-.item span:first-child,
-.rankItem span:first-child,
-.battleItem span:first-child,
-.logItem span:first-child{
-  color:#4d6688!important;
-}
-.value,
-.item strong,
-.rankItem strong,
-.battleItem strong,
-.statHero strong,
-.miniCard strong,
-.codeValue{
-  color:#0f2544!important;
-}
-input,
-textarea,
-select{
-  background:rgba(255,255,255,.96)!important;
-  border:1px solid rgba(91,141,204,.42)!important;
-  color:#10233f!important;
-}
-#questionsList .qitem textarea,
-#questionsList .qitem input{
-  background:rgba(255,255,255,.98)!important;
-}
-.teamBtn{
-  color:#fff!important;
-  border:1px solid rgba(255,255,255,.45)!important;
-  text-shadow:0 1px 2px rgba(0,0,0,.28)!important;
-  box-shadow:0 8px 18px rgba(15,31,58,.14)!important;
-}
-.teamBtn.active{
-  color:#fff!important;
-  border-color:rgba(255,255,255,.88)!important;
-  box-shadow:0 14px 28px rgba(15,31,58,.22),0 0 0 3px rgba(255,255,255,.78)!important;
-}
-.team-A{background:#3b82f6!important}.team-B{background:#ef4444!important}.team-C{background:#facc15!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.38)!important}.team-D{background:#22c55e!important}.team-E{background:#64748b!important}
-.modeBtn,
-.mapBtn,
-button.ghost,
-button.soft{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(226,238,255,.88))!important;
-  color:#12315a!important;
-}
-.modeBtn.active,
-.mapBtn.active{
-  background:linear-gradient(135deg,#38bdf8,#2563eb 58%,#7c3aed)!important;
-  color:#fff!important;
-}
-.badge,
-.codeTag,
-.teamChip{
-  background:rgba(219,246,255,.92)!important;
-  border:1px solid rgba(14,116,144,.22)!important;
-  color:#0f5f78!important;
-}
-
-
-
-/* ===== ReMap contrast hierarchy fix v2 =====
-   1) Keep operation dashboard clean/light after room creation.
-   2) Fixed team color chips use real team colors.
-   3) Student team selection keeps its original team color; selection uses border/glow only. */
-#operateScreen .panel,
-#operateScreen .miniCard,
-#operateScreen .mapPanel{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(222,235,252,.90))!important;
-  border:1px solid rgba(147,197,253,.42)!important;
-  color:#10233f!important;
-  box-shadow:0 16px 38px rgba(15,31,58,.16)!important;
-}
-#operateScreen .sectionTitle,
-#operateScreen .mapTitleWrap h3{
-  color:#12315a!important;
-}
-#operateScreen .mini,
-#operateScreen .miniCard .mini,
-#operateScreen .mapTitleWrap .mini{
-  color:#607692!important;
-}
-#operateScreen .miniCard strong,
-#operateScreen .item strong,
-#operateScreen .codeValue{
-  color:#0f2544!important;
-  text-shadow:none!important;
-}
-#operateScreen .item{
-  background:transparent!important;
-  color:#173455!important;
-  border-bottom:1px solid rgba(91,141,204,.18)!important;
-  box-shadow:none!important;
-}
-#operateScreen .item span:first-child{
-  color:#526a8a!important;
-}
-#operateScreen .mapWrap{
-  background:linear-gradient(180deg,rgba(235,245,255,.96),rgba(213,228,247,.90))!important;
-  border:1px solid rgba(91,141,204,.28)!important;
-}
-.teamFixedBox{
-  background:linear-gradient(145deg,rgba(34,58,92,.96),rgba(19,42,72,.94))!important;
-  color:#eef7ff!important;
-}
-.teamFixedBox b{color:#fff!important;}
-.teamLegend .teamChip,
-.teamWrap .teamBtn{
-  color:#fff!important;
-  border:1px solid rgba(255,255,255,.54)!important;
-  text-shadow:0 1px 2px rgba(0,0,0,.34)!important;
-  box-shadow:0 8px 18px rgba(15,31,58,.14)!important;
-}
-.teamLegend .teamChip.team-A,
-.teamWrap .teamBtn.team-A{background:#3b82f6!important;}
-.teamLegend .teamChip.team-B,
-.teamWrap .teamBtn.team-B{background:#ef4444!important;}
-.teamLegend .teamChip.team-C,
-.teamWrap .teamBtn.team-C{background:#facc15!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)!important;}
-.teamLegend .teamChip.team-D,
-.teamWrap .teamBtn.team-D{background:#22c55e!important;}
-.teamLegend .teamChip.team-E,
-.teamWrap .teamBtn.team-E{background:#64748b!important;}
-.teamWrap .teamBtn.active{
-  color:#fff!important;
-  border-color:rgba(255,255,255,.96)!important;
-  outline:3px solid rgba(255,255,255,.82)!important;
-  outline-offset:2px!important;
-  box-shadow:0 12px 24px rgba(15,31,58,.22)!important;
-  transform:none!important;
-}
-.teamWrap .teamBtn:hover{
-  filter:brightness(1.05)!important;
-}
-
-
-/* ===== ReMap student clean light dashboard patch =====
-   Match the student running screen to the teacher operation screen:
-   dark navy background + clean bright cards + centered bright map. */
-#gameScreen .panel,
-#gameScreen .studentMapPanel{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(222,235,252,.90))!important;
-  border:1px solid rgba(147,197,253,.42)!important;
-  color:#10233f!important;
-  box-shadow:0 16px 38px rgba(15,31,58,.16)!important;
-  backdrop-filter:none!important;
-}
-#gameScreen .panel h3,
-#gameScreen .mapTitleWrap h3{
-  color:#12315a!important;
-}
-#gameScreen .mini,
-#gameScreen .mapTitleWrap .mini{
-  color:#607692!important;
-}
-#gameScreen #mapWrap{
-  background:linear-gradient(180deg,rgba(235,245,255,.96),rgba(213,228,247,.90))!important;
-  border:1px solid rgba(91,141,204,.28)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.80)!important;
-}
-#gameScreen #mapWrap::before{
-  background:radial-gradient(circle at 50% 50%,rgba(56,189,248,.10),transparent 45%)!important;
-}
-#gameScreen canvas{
-  border:2px solid rgba(125,211,252,.48)!important;
-  background:#d5e4f7!important;
-  box-shadow:0 26px 60px rgba(15,31,58,.20),0 0 0 8px rgba(255,255,255,.30)!important;
-}
-#gameScreen .rankItem,
-#gameScreen .battleItem,
-#gameScreen .logItem,
-#gameScreen .statHero{
-  background:transparent!important;
-  border-bottom:1px solid rgba(91,141,204,.18)!important;
-  color:#173455!important;
-  box-shadow:none!important;
-}
-#gameScreen .rankItem span:first-child,
-#gameScreen .battleItem span:first-child,
-#gameScreen .logItem span:first-child,
-#gameScreen .label{
-  color:#526a8a!important;
-}
-#gameScreen .rankItem strong,
-#gameScreen .battleItem strong,
-#gameScreen .statHero strong,
-#gameScreen .value{
-  color:#0f2544!important;
-  text-shadow:none!important;
-}
-#gameScreen .teamPill{
-  background:rgba(34,197,94,.12)!important;
-  border:1px solid rgba(34,197,94,.26)!important;
-  color:#15803d!important;
-}
-#gameScreen button.ghost{
-  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(226,238,255,.88))!important;
-  color:#12315a!important;
-  border:1px solid rgba(91,141,204,.34)!important;
-  box-shadow:none!important;
-}
-
-
-/* ===== v3.23 teacher mobile fit-to-screen patch =====
-   - No horizontal scrolling on teacher smartphone screens.
-   - Header uses real columns instead of an absolute centered title, so the
-     status badge never overlaps REMAP.
-   - Operation buttons wrap inside the available width instead of becoming a
-     horizontally scrollable strip.
-*/
-@media (max-width: 820px){
-  html,body{overflow-x:hidden!important;max-width:100vw!important;}
-  .topbar{
-    height:58px!important;
-    display:grid!important;
-    grid-template-columns:auto minmax(0,1fr) auto!important;
-    align-items:center!important;
-    gap:8px!important;
-    padding:0 10px!important;
-    overflow:hidden!important;
-  }
-  .topbar .brand{
-    position:relative!important;
-    left:auto!important;
-    flex:none!important;
-    min-width:0!important;
-    font-size:clamp(16px,4.2vw,20px)!important;
-    white-space:nowrap!important;
-    z-index:2!important;
-  }
-  .topbar .roomTitle{
-    position:static!important;
-    left:auto!important;
-    top:auto!important;
-    transform:none!important;
-    width:auto!important;
-    max-width:none!important;
-    min-width:0!important;
-    text-align:center!important;
-    font-size:clamp(25px,7.2vw,34px)!important;
-    letter-spacing:.2px!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-    white-space:nowrap!important;
-    z-index:1!important;
-  }
-  .topbar .statusBadge{
-    position:relative!important;
-    flex:none!important;
-    min-width:0!important;
-    max-width:clamp(124px,37vw,178px)!important;
-    justify-content:center!important;
-    white-space:nowrap!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-    font-size:clamp(10px,2.65vw,12px)!important;
-    padding:7px 9px!important;
-    gap:4px!important;
-    z-index:3!important;
-  }
-  .topbar .statusBadge::before{flex:0 0 7px!important;width:7px!important;height:7px!important;}
-
-  #operateScreen{overflow-x:hidden!important;max-width:100vw!important;}
-  #operateScreen .panel,
-  #operateScreen .codeBox,
-  #operateScreen .summaryPanel,
-  #operateScreen .centerCol,
-  #operateScreen .sideCol{max-width:100%!important;min-width:0!important;}
-  .opHeader,.opMain{max-width:100%!important;min-width:0!important;}
-  .summaryPanel .opButtons,
-  .summaryPanel .opButtons.hasCeremony{
-    display:grid!important;
-    overflow:visible!important;
-    gap:8px!important;
-    padding:0!important;
-    margin-top:10px!important;
-    grid-template-columns:repeat(3,minmax(0,1fr))!important;
-  }
-  .summaryPanel .opButtons button{
-    width:100%!important;
-    min-width:0!important;
-    max-width:100%!important;
-    min-height:58px!important;
-    padding:8px 6px!important;
-    font-size:clamp(12px,3.15vw,15px)!important;
-    line-height:1.16!important;
-    white-space:normal!important;
-    word-break:keep-all!important;
-    overflow-wrap:anywhere!important;
-  }
-  .summaryPanel .opButtons #ceremonyBtn{order:3!important;}
-  .summaryPanel .opButtons #resetBtn{order:4!important;}
-  .summaryPanel .opButtons #exportQuestionsBtn{order:5!important;}
-  .summaryPanel .opButtons #aiReviewBtn{order:6!important;}
-  .summaryPanel .opButtons #newRoomBtn{order:7!important;}
-}
-@media (max-width: 380px){
-  .topbar{grid-template-columns:auto minmax(58px,1fr) auto!important;gap:6px!important;padding:0 8px!important;}
-  .topbar .brand{font-size:15px!important;}
-  .topbar .roomTitle{font-size:24px!important;}
-  .topbar .statusBadge{max-width:128px!important;font-size:9.5px!important;padding:6px 7px!important;}
-  .summaryPanel .opButtons button{font-size:11.5px!important;min-height:56px!important;padding:7px 4px!important;}
-}
-@media (max-width: 820px) and (orientation: landscape){
-  .topbar{height:54px!important;grid-template-columns:auto minmax(0,1fr) auto!important;}
-  .topbar .brand{font-size:17px!important;}
-  .topbar .roomTitle{font-size:clamp(27px,5.2vw,38px)!important;}
-  .topbar .statusBadge{max-width:220px!important;font-size:12px!important;padding:7px 11px!important;}
-  .summaryPanel .opButtons,
-  .summaryPanel .opButtons.hasCeremony{grid-template-columns:repeat(6,minmax(0,1fr))!important;}
-  .summaryPanel .opButtons button{min-height:54px!important;font-size:clamp(12px,1.85vw,15px)!important;padding:8px 5px!important;}
-}
-@media (min-width:821px) and (max-height:720px) and (orientation:landscape){
-  .summaryPanel .opButtons,
-  .summaryPanel .opButtons.hasCeremony{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;overflow:visible!important;gap:8px!important;}
-  .summaryPanel .opButtons button{min-width:0!important;width:100%!important;white-space:normal!important;word-break:keep-all!important;overflow-wrap:break-word!important;}
-}
-
-
-
-/* ===== v3.24 teacher mobile usability patch =====
-   1) Teacher mobile landscape map has +/- controls and starts slightly smaller.
-   2) Teacher mobile portrait room setup keeps compact settings in 2 columns.
-*/
-@media (max-width: 820px) and (orientation: landscape) and (pointer: coarse){
-  .teacherMapZoomControls{display:inline-flex!important;}
-  #teacherCanvas{max-width:100%!important;max-height:100%!important;}
-}
-@media (max-width: 820px) and (orientation: portrait){
-  #createScreen .createGrid > .row.full{
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:10px!important;
-  }
-  #createScreen .createGrid > .row.full .field label{
-    font-size:11px!important;
-    line-height:1.25!important;
-    min-height:28px!important;
-    display:flex!important;
-    align-items:flex-end!important;
-  }
-  #createScreen .createGrid > .row.full .field input{
-    min-height:42px!important;
-    padding:9px 10px!important;
-    font-size:14px!important;
-  }
-}
-
-
-/* ===== v3.25 teacher mobile landscape QR + realtime map fit patch =====
-   - QR enlargement popup no longer fills the entire landscape phone screen;
-     the close button stays visible.
-   - Teacher realtime map on landscape phones is sized by the visible vertical
-     viewport (svh), so Chrome/Samsung/iPhone browser address bars are considered.
-   - Default teacher mobile landscape map scale starts at 75%, with +/- controls
-     still available for adjustment.
-*/
-@media (max-width: 820px) and (orientation: landscape) and (pointer: coarse){
-  .qrModal{
-    align-items:center!important;
-    justify-content:center!important;
-    padding:8px!important;
-    overflow:auto!important;
-  }
-  .qrModalCard{
-    width:min(440px,86vw)!important;
-    max-width:86vw!important;
-    max-height:calc(100svh - 16px)!important;
-    padding:10px 12px 12px!important;
-    border-radius:18px!important;
-    overflow:auto!important;
-  }
-  .qrModalClose{
-    right:8px!important;
-    top:8px!important;
-    width:34px!important;
-    height:34px!important;
-    font-size:22px!important;
-    z-index:3!important;
-  }
-  .qrModalTitle{
-    font-size:15px!important;
-    margin:2px 38px 2px!important;
-    line-height:1.2!important;
-  }
-  .qrModalCode{
-    font-size:clamp(24px,5.2vw,34px)!important;
-    letter-spacing:5px!important;
-    margin-bottom:4px!important;
-    line-height:1!important;
-  }
-  .qrModalImg{
-    width:min(52vw, calc(100svh - 138px), 300px)!important;
-    height:min(52vw, calc(100svh - 138px), 300px)!important;
-    min-width:132px!important;
-    min-height:132px!important;
-    padding:8px!important;
-    border-radius:16px!important;
-  }
-  .qrModalUrl{
-    max-width:100%!important;
-    margin-top:6px!important;
-    font-size:10.5px!important;
-    line-height:1.25!important;
-    padding:6px 8px!important;
-    border-radius:10px!important;
-  }
-  .qrModalHint{
-    margin-top:5px!important;
-    font-size:10.5px!important;
-    line-height:1.2!important;
-  }
-
-  #operateScreen .centerCol{
-    min-height:0!important;
-    height:auto!important;
-  }
-  #operateScreen .mapPanel{
-    min-height:0!important;
-    height:auto!important;
-    padding:8px!important;
-  }
-  #operateScreen .mapHeader{
-    margin-bottom:6px!important;
-    gap:6px!important;
-  }
-  #operateScreen .mapTitleWrap h3{
-    font-size:16px!important;
-    line-height:1.1!important;
-  }
-  #operateScreen .mapTitleWrap .mini{
-    font-size:10.5px!important;
-    line-height:1.2!important;
-  }
-  #operateScreen .mapHeader .ghost{
-    min-height:34px!important;
-    padding:6px 10px!important;
-    font-size:12px!important;
-    border-radius:12px!important;
-  }
-  #operateScreen .mapWrap{
-    height:calc(100svh - 118px)!important;
-    max-height:calc(100svh - 118px)!important;
-    min-height:176px!important;
-    padding:6px!important;
-    border-radius:18px!important;
-  }
-  #teacherCanvas{
-    max-width:100%!important;
-    max-height:calc(100svh - 138px)!important;
-  }
-  .teacherMapZoomControls{
-    right:8px!important;
-    bottom:8px!important;
-    padding:5px!important;
-    gap:5px!important;
-  }
-  .teacherMapZoomControls button{
-    width:32px!important;
-    height:28px!important;
-    min-height:28px!important;
-  }
-  .teacherMapZoomControls span{
-    min-width:40px!important;
-    font-size:11px!important;
-  }
-}
-@media (max-width: 700px) and (orientation: landscape) and (pointer: coarse){
-  #operateScreen .mapWrap{
-    height:calc(100svh - 106px)!important;
-    max-height:calc(100svh - 106px)!important;
-    min-height:160px!important;
-  }
-  #teacherCanvas{max-height:calc(100svh - 126px)!important;}
-  .qrModalImg{
-    width:min(50vw, calc(100svh - 128px), 260px)!important;
-    height:min(50vw, calc(100svh - 128px), 260px)!important;
-  }
-}
-
-/* ===== v3.26 teacher page credit responsive patch ===== */
-@media(max-width:1180px){
-  #createScreen .teacherCredit{
-    text-align:center!important;
-    margin-top:12px!important;
-    padding:10px 12px!important;
-    border-radius:14px!important;
-    background:rgba(255,255,255,.50)!important;
-    border:1px solid rgba(91,141,204,.18)!important;
-    color:#35516f!important;
-    font-size:12px!important;
-  }
-  #createScreen .teacherCredit div{white-space:normal!important;}
-}
-@media(min-width:1181px){
-  #createScreen .teacherCredit{
-    max-width:520px;
-    margin-left:auto;
-    padding-right:4px;
-  }
-}
-
-.aiReviewPanel{border-color:rgba(34,211,238,.30)!important;background:linear-gradient(180deg,rgba(14,165,233,.11),rgba(255,255,255,.052))!important}
-.aiReviewActions{display:flex;gap:8px;align-items:center;margin:8px 0 10px}.aiReviewActions button{width:100%;min-height:40px;padding:8px 10px;font-size:14px}.aiReviewBox{display:grid;gap:8px;max-height:220px;overflow:auto;padding-right:3px}.aiReviewSummary{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}.aiPill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:5px 8px;font-size:11px;font-weight:1000;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08)}.aiPill.ok{color:#dcfce7;background:rgba(22,163,74,.20)}.aiPill.warn{color:#fef3c7;background:rgba(245,158,11,.22)}.aiPill.bad{color:#fee2e2;background:rgba(239,68,68,.20)}.aiReviewItem{border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.065);border-radius:13px;padding:8px}.aiReviewItem b{display:block;color:#0f2544;font-size:13px;margin-bottom:4px}.aiReviewItem .mini{font-size:11px}.aiStatus{display:inline-block;border-radius:999px;padding:3px 7px;margin-right:5px;font-size:11px;font-weight:1000}.aiStatus.ok{background:rgba(34,197,94,.20);color:#dcfce7}.aiStatus.warn{background:rgba(245,158,11,.20);color:#fef3c7}.aiStatus.bad{background:rgba(239,68,68,.22);color:#fee2e2}.aiStatus.muted{background:rgba(148,163,184,.18);color:#e2e8f0}.aiReviewWarning{border:1px solid rgba(245,158,11,.28);border-radius:12px;padding:7px 8px;background:rgba(245,158,11,.12);color:#78350f;font-weight:900}
-#aiReviewBtn{background:linear-gradient(135deg,#22c55e,#0891b2 60%,#2563eb)!important;color:#fff!important;box-shadow:0 12px 24px rgba(14,165,233,.20)!important}
-@media(max-width:1180px){.aiReviewBox{max-height:180px}.aiReviewActions{margin-top:6px}}
-
-
-.winnerCrown{position:absolute;left:50%;top:-20px;transform:translateX(-50%) rotate(-7deg);z-index:6;font-size:34px;filter:drop-shadow(0 7px 9px rgba(0,0,0,.28)) drop-shadow(0 0 10px rgba(251,191,36,.52));animation:crownFloat 1.8s ease-in-out infinite alternate;pointer-events:none}
-@keyframes crownFloat{from{transform:translateX(-50%) translateY(0) rotate(-7deg)}to{transform:translateX(-50%) translateY(-3px) rotate(6deg)}}
-@media(max-width:760px){.winnerCrown{font-size:26px;top:-15px}}
-
-
-/* v3.32 teacher mobile AI review visibility */
-@media(max-width:1180px){
-  #operateScreen .rightCol{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;overflow:visible!important;padding-right:0!important;}
-  #operateScreen .rightCol .aiReviewPanel{order:99!important;width:100%!important;display:block!important;margin-bottom:10px!important;}
-  #operateScreen .aiReviewBox{max-height:none!important;overflow:visible!important;}
-}
-@media(max-width:820px) and (orientation:landscape){
-  #operateScreen .rightCol{grid-template-columns:1fr 1fr!important;align-items:start!important;}
-  #operateScreen .rightCol .aiReviewPanel{grid-column:1 / -1!important;}
-  #operateScreen .rightCol .aiReviewBox{max-height:160px!important;overflow:auto!important;}
-}
-
-
-/* v3.33 teacher-only BGM controls */
-.teacherMusicPanel{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:16px;background:linear-gradient(135deg,rgba(15,23,42,.07),rgba(14,165,233,.09));border:1px solid rgba(125,211,252,.24);color:#eaf6ff}
-#createScreen .teacherMusicPanel{justify-content:flex-end;color:#dbeafe;background:rgba(255,255,255,.055)}
-.musicToggleBtn{width:auto!important;min-height:34px!important;padding:8px 12px!important;border-radius:999px!important;background:linear-gradient(135deg,#0ea5e9,#2563eb)!important;color:#fff!important;font-size:13px!important;font-weight:1000!important;box-shadow:0 12px 24px rgba(37,99,235,.18)!important}
-.musicToggleBtn.off{background:linear-gradient(135deg,#64748b,#334155)!important;box-shadow:none!important;color:#e2e8f0!important}
-.musicVolumeLabel{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:900;color:#d9efff;white-space:nowrap;min-width:160px}.musicVolumeLabel input{width:128px!important;min-width:128px;margin:0!important;padding:0!important;display:block;accent-color:#38bdf8}.musicHint{font-size:11px;color:#b9d3ee;font-weight:800;min-width:72px;text-align:right}
-@media(max-width:760px){.teacherMusicPanel{justify-content:center!important;gap:8px;margin-top:8px;padding:8px}.musicToggleBtn{font-size:12px!important;padding:7px 10px!important}.musicVolumeLabel input{width:82px}.musicHint{width:100%;text-align:center;font-size:10px}}
-@media(max-width:820px) and (orientation:landscape){#operateScreen .teacherMusicPanel{margin-top:7px;padding:7px 8px;justify-content:flex-start!important}.musicHint{display:none}.musicVolumeLabel input{width:74px}}
-
-/* ===== v3.40 treasure chest mode UI alignment ===== */
-.treasureModeBox{background:linear-gradient(135deg,rgba(20,46,82,.96),rgba(10,27,54,.98))!important;border:1px solid rgba(125,211,252,.36)!important;border-radius:20px!important;padding:16px!important;box-shadow:0 16px 34px rgba(7,18,38,.22),inset 0 1px 0 rgba(255,255,255,.08)!important;color:#eaf7ff!important}
-.treasureModeHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.treasureSectionLabel{font-size:15px!important;color:#eaf7ff!important;font-weight:1000!important;margin:0 0 6px!important}.treasureModeButtons{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:min(380px,100%)}.treasureModeBtn{min-height:48px!important;border-radius:16px!important;border:1px solid rgba(191,219,254,.42)!important;background:linear-gradient(180deg,#f8fbff,#e4effd)!important;color:#123456!important;font-weight:1000!important;font-size:15px!important;box-shadow:0 10px 22px rgba(15,23,42,.12)!important}.treasureModeBtn.active[data-treasure='on']{background:linear-gradient(135deg,#0ea5e9,#2563eb,#4f46e5)!important;color:#fff!important;border-color:rgba(125,211,252,.72)!important;box-shadow:0 14px 32px rgba(37,99,235,.28)!important}.treasureModeBtn.active[data-treasure='off']{background:linear-gradient(180deg,#dbeafe,#bfdbfe)!important;color:#102846!important}.treasureConfig{display:none;margin-top:14px;border-top:1px solid rgba(125,211,252,.22);padding-top:14px}.treasureConfig.active{display:block}.treasureTopRow{display:grid;grid-template-columns:minmax(160px,240px) minmax(0,1fr);gap:12px;align-items:end}.treasureHint{font-size:12px;color:#b9d8f5;font-weight:800;line-height:1.35}.treasureEditor{display:grid;gap:12px;margin-top:12px}.treasureItem{border:1px solid rgba(191,219,254,.28);background:linear-gradient(180deg,rgba(226,241,255,.14),rgba(255,255,255,.07));border-radius:18px;padding:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}.treasureItemHeader{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;color:#fff;font-weight:1000}.treasureQuestionScoreRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,130px);gap:10px;align-items:stretch}.treasureQuestionInput{min-height:74px!important;resize:vertical;width:100%!important}.treasureScoreBox{display:flex;flex-direction:column;justify-content:flex-end;gap:6px}.treasureScoreBox label{font-size:12px!important;color:#dbeafe!important;font-weight:1000!important}.treasureItem textarea,.treasureItem input,.treasureItem select{background:linear-gradient(180deg,#f8fbff,#e7f1ff)!important;color:#102846!important;border:1px solid #b8d2f0!important;border-radius:14px!important}.treasureChoices{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}.treasureChoiceRow{display:grid;grid-template-columns:34px minmax(0,1fr) 92px;align-items:center;gap:8px}.treasureChoiceNo{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:rgba(224,242,254,.18);border:1px solid rgba(186,230,253,.28);color:#eaf7ff;font-weight:1000}.treasureChoiceRow input[type='text']{width:100%!important;min-height:42px!important}.treasureAnswerPick{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;margin:0!important;height:42px!important;border-radius:999px!important;background:rgba(224,242,254,.14)!important;border:1px solid rgba(186,230,253,.35)!important;color:#eaf7ff!important;font-size:12px!important;font-weight:1000!important;white-space:nowrap}.treasureAnswerPick input{width:16px!important;height:16px!important;min-height:auto!important;margin:0!important;accent-color:#38bdf8}.treasureSummaryPanel{border-color:rgba(56,189,248,.28)!important;background:linear-gradient(180deg,rgba(14,165,233,.10),rgba(255,255,255,.055))!important}.treasureSummaryItem{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);font-size:12px}.treasureSummaryItem strong{color:#0f172a!important;font-weight:1000}.treasureSummaryItem .mini{font-size:11px;color:#334155!important}
-@media(max-width:820px){.treasureModeBox{padding:12px!important}.treasureModeHeader{align-items:stretch}.treasureModeButtons{width:100%;min-width:0}.treasureTopRow{grid-template-columns:1fr}.treasureQuestionScoreRow{grid-template-columns:1fr}.treasureChoiceRow{grid-template-columns:30px minmax(0,1fr) 78px;gap:6px}.treasureAnswerPick{font-size:11px!important}}
-
-/* ===== v3.41 treasure editor visual polish ===== */
-.treasureQuestionInput{
-  min-height:92px!important;
-  padding:16px 18px!important;
-  line-height:1.55!important;
-  font-family:Arial,"Malgun Gothic",sans-serif!important;
-  font-size:15px!important;
-  font-weight:800!important;
-  letter-spacing:-.2px!important;
-}
-.treasureChoiceRow input[type='text'],
-.treasureScoreBox input[type='number'],
-#treasure_count{
-  font-family:Arial,"Malgun Gothic",sans-serif!important;
-  font-size:15px!important;
-  font-weight:800!important;
-  padding:11px 14px!important;
-}
-.treasureItem textarea,.treasureItem input[type='text'],.treasureItem input[type='number'],.treasureItem select{
-  background:linear-gradient(180deg,#f8fbff,#e7f1ff)!important;
-  color:#102846!important;
-  border:1px solid #b8d2f0!important;
-  border-radius:14px!important;
-}
-.treasureAnswerPick input[type='radio']{
-  -webkit-appearance:radio!important;
-  appearance:radio!important;
-  width:16px!important;
-  height:16px!important;
-  min-height:0!important;
-  margin:0!important;
-  padding:0!important;
-  border:0!important;
-  border-radius:50%!important;
-  background:transparent!important;
-  box-shadow:none!important;
-  outline:none!important;
-  accent-color:#38bdf8!important;
-}
-.treasureAnswerPick{overflow:hidden!important;}
-@media(max-width:820px){
-  .treasureQuestionInput{min-height:82px!important;padding:14px 15px!important;font-size:14px!important;}
-}
-
-
-/* ===== v3.34 student info compact grid + teacher setup 3-row patch ===== */
-/* Student prep: title stays wide, the six small room/nickname fields form 3 columns x 2 rows on phones. */
-#prepScreen .studentRoomInfoGrid .infoTitleCard{grid-column:1 / -1;}
-#prepScreen .studentRoomInfoGrid .compactInfoCard .value{word-break:keep-all;}
-@media (orientation:portrait) and (pointer:coarse), (max-width:760px){
-  #prepScreen .studentRoomInfoGrid{
-    grid-template-columns:repeat(3,minmax(0,1fr))!important;
-    gap:8px!important;
-  }
-  #prepScreen .studentRoomInfoGrid .infoTitleCard{
-    grid-column:1 / -1!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard{
-    min-height:76px!important;
-    padding:10px 8px!important;
-    display:flex!important;
-    flex-direction:column!important;
-    justify-content:center!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .label{
-    font-size:clamp(10px,2.9vw,12px)!important;
-    line-height:1.15!important;
-    margin-bottom:6px!important;
-    white-space:normal!important;
-    letter-spacing:-.45px!important;
-  }
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .value{
-    font-size:clamp(18px,5vw,28px)!important;
-    line-height:1.05!important;
-    letter-spacing:-1.2px!important;
-    white-space:nowrap!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-  }
-  #prepScreen .studentRoomInfoGrid .infoTitleCard .value{
-    font-size:clamp(21px,6.2vw,34px)!important;
-  }
-}
-@media (orientation:portrait) and (pointer:coarse) and (max-width:380px){
-  #prepScreen .studentRoomInfoGrid{gap:6px!important;}
-  #prepScreen .studentRoomInfoGrid .compactInfoCard{padding:8px 6px!important;min-height:68px!important;border-radius:14px!important;}
-  #prepScreen .studentRoomInfoGrid .compactInfoCard .value{font-size:clamp(16px,4.7vw,22px)!important;}
-}
-/* Student landscape keeps the previous compact side panel to avoid squeezing the question editor. */
-@media (orientation:landscape) and (pointer:coarse){
-  #prepScreen .studentRoomInfoGrid{grid-template-columns:1fr!important;}
-  #prepScreen .studentRoomInfoGrid .infoTitleCard{grid-column:auto!important;}
-}
-/* Teacher PC setup: compact numeric settings become 4 columns, so 10 fields render as 3 rows instead of 5. */
-@media (min-width:821px){
-  #createScreen .teacherSettingsGrid{
-    grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    gap:10px!important;
-  }
-  #createScreen .teacherSettingsGrid .field input{
-    min-height:40px!important;
-    padding:8px 10px!important;
-  }
-}
-
-
-/* Five-color mascot lineup in the teacher setup footer. */
-.teacherFooterRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(350px,1fr);gap:18px;align-items:end;margin-top:10px}
-.teacherMascotLineup{display:block;width:330px;max-width:100%;height:auto;max-height:64px;object-fit:contain;object-position:left center;align-self:end;justify-self:start;pointer-events:none;user-select:none;filter:drop-shadow(0 7px 12px rgba(15,31,58,.12))}
-.teacherFooterMeta{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:0}
-#createScreen .teacherFooterMeta .teacherMusicPanel{margin-top:0}
-@media(max-width:760px){.teacherFooterRow{grid-template-columns:1fr;gap:8px}.teacherMascotLineup{width:min(330px,88%);max-height:64px;justify-self:center;object-position:center}.teacherFooterMeta{align-items:stretch}}
-
-/* ===== Local settings, diagnostics, and PC shortcut tools ===== */
-.topActions{display:flex;align-items:center;gap:8px;z-index:8}.settingsTopBtn{width:auto;height:38px;min-height:38px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.10)!important;border:1px solid rgba(148,197,255,.30)!important;box-shadow:none!important;font-size:13px!important;font-weight:900!important;white-space:nowrap}.accessActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.accessActions button{width:auto;min-height:34px;padding:7px 10px;font-size:12px;box-shadow:none}.settingsModal{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,8,23,.74);backdrop-filter:blur(10px)}.settingsModal.show{display:flex}.settingsCard{width:min(900px,96vw);max-height:92vh;overflow:auto;border-radius:26px;padding:22px;background:linear-gradient(155deg,#f8fbff,#e6f1ff);border:1px solid rgba(148,197,255,.65);box-shadow:0 34px 100px rgba(0,0,0,.42);color:#10233f;position:relative}.settingsClose{position:absolute;right:14px;top:14px;width:40px;height:40px;padding:0;border-radius:999px;background:#10233f!important;color:#fff!important;font-size:25px;box-shadow:none!important}.settingsTitle{margin:0 48px 6px 0;color:#0f2d59;font-size:27px}.settingsLead{color:#526a8a;font-size:13px;line-height:1.5}.settingsGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.settingsSection{border-radius:18px;padding:14px;background:linear-gradient(180deg,#ffffff,#edf5ff);border:1px solid rgba(91,141,204,.28);box-shadow:0 10px 26px rgba(15,31,58,.08)}.settingsSection.full{grid-column:1/-1}.settingsSection h3{margin:0 0 10px;color:#12315a}.settingsSection label{display:block;margin:8px 0 5px;color:#4d6688;font-size:12px;font-weight:900}.settingsSection input,.settingsSection select{background:#fff!important;color:#10233f!important}.modelSelectWrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}.modelSelectWrap select{width:100%;min-height:44px;border-radius:12px;padding:8px 10px;border:1px solid rgba(91,141,204,.35);font-weight:800}.modelSelectWrap button{min-width:112px;box-shadow:none}.settingsButtons{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.settingsButtons button{width:auto;min-height:38px;padding:8px 11px;font-size:13px}.settingsStatus{padding:10px 12px;border-radius:13px;background:#e8f2ff;border:1px solid rgba(91,141,204,.22);color:#173b7a;font-size:13px;font-weight:900;line-height:1.45}.settingsStatus.ok{background:#dcfce7;border-color:#86efac;color:#166534}.settingsStatus.warn{background:#fef3c7;border-color:#fde68a;color:#854d0e}.persistRow{display:flex!important;align-items:center;gap:8px;margin-top:10px!important}.persistRow input{width:18px!important;height:18px!important;margin:0!important;accent-color:#2563eb}.diagGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.diagItem{padding:10px;border-radius:13px;background:#f4f8ff;border:1px solid rgba(91,141,204,.20);min-width:0}.diagItem span{display:block;color:#617795;font-size:11px;font-weight:900}.diagItem strong{display:block;margin-top:4px;color:#10233f;font-size:14px;word-break:break-word}.settingsNote{margin-top:8px;color:#617795;font-size:12px;line-height:1.5}.versionBadge{display:inline-flex;margin-top:6px;padding:5px 8px;border-radius:999px;background:#dbeafe;color:#1e40af;font-size:11px;font-weight:1000}.apiKeyWrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}.apiKeyWrap button{min-width:62px;box-shadow:none}.inlineCheck{display:flex;align-items:center;gap:8px}.inlineCheck input{width:18px!important;height:18px!important}.localOnlyHint{display:none;margin-top:8px;padding:8px;border-radius:10px;background:#fff7ed;color:#9a3412;font-size:12px;font-weight:800}.localOnlyHint.show{display:block}
-@media(max-width:760px){.topActions{gap:4px}.settingsTopBtn{height:32px;min-height:32px;padding:0 8px;font-size:11px!important}.settingsGrid{grid-template-columns:1fr}.settingsSection.full{grid-column:auto}.diagGrid{grid-template-columns:1fr 1fr}.settingsCard{padding:18px 14px}.accessActions{justify-content:center}.settingsButtons button{flex:1}.topbar .statusBadge{max-width:118px!important}}
-
+__REMAP_CSS__
 </style>
 </head>
 <body>
+__RM_SPRITE__
+__RM_WORLD__
 <div class='topbar'>
-  <div class='brand'>ReMap</div>
+  <div class='brand'><svg class="ic" aria-hidden="true"><use href="#ic-remap"/></svg>ReMap</div>
   <div id='roomTitleBar' class='roomTitle'>REMAP</div>
-  <div class='topActions'><div id='statusBar' class='statusBadge'>[현재상황: 준비 중]</div><button id='settingsBtn' class='settingsTopBtn' type='button' title='Gemini API 키와 시스템 상태 설정'>⚙ AI 설정</button></div>
+  <div class='topActions'>
+    <div id='statusBar' class='statusBadge'>[현재상황: 준비 중]</div>
+    <button id='settingsBtn' class='settingsTopBtn' type='button' title='Gemini API 키와 시스템 상태 설정'><svg class="ic" aria-hidden="true"><use href="#ic-gear"/></svg>AI 설정</button>
+  </div>
 </div>
 <section id='createScreen'>
   <div class='createCard'>
-    <h1>방 생성 / 설정</h1>
-    <div class='mini'>처음 사용해도 바로 이해되도록 설정 화면만 먼저 보여줍니다. 방을 만들면 맵 중심 운영 화면으로 전환됩니다.</div>
+    <div class='lobbyHead'>
+      <div class='lobbyMark'><svg class="ic" aria-hidden="true"><use href="#ic-remap"/></svg></div>
+      <div>
+        <h1>게임 로비</h1>
+        <div class='mini'>오늘의 ReMap 게임을 만듭니다. 방을 만들면 바로 맵 운영 화면으로 넘어갑니다.</div>
+      </div>
+    </div>
     <div class='createGrid'>
+      <div class='lobbyBar full'><svg class="ic" aria-hidden="true"><use href="#ic-signpost"/></svg><span>1. 방 정보</span></div>
       <div class='row full teacherRoomMetaRow'><div class='field'><label>방 제목</label><input id='room_title' value='REMAP 방제목'></div><div class='field'><label>방장</label><input id='teacher_owner' value='' placeholder='예: 교사1'></div></div>
-      <div class='field'><label>게임 모드</label><input id='game_mode' type='hidden' value='solo'><div class='modeButtons'><button type='button' class='modeBtn active' data-mode='solo'>개인전</button><button type='button' class='modeBtn' data-mode='team'>팀전</button></div></div>
-      <div id='teamCountWrap' class='field'><label>팀 수</label><input id='team_count' type='number' min='2' max='5' value='4'></div>
-      <div class='field full'><label>맵 종류</label><input id='map_type' type='hidden' value='open'><div class='mapButtons'><button type='button' class='mapBtn active' data-map='open'>오픈 스퀘어<small>넓은 자유 이동형</small></button><button type='button' class='mapBtn' data-map='maze'>미로형 맵<small>벽을 피해 만나는 구조</small></button></div></div>
-      <div class='field full treasureModeBox'><div class='treasureModeHeader'><div><label class='treasureSectionLabel'>추가 모드</label><div class='treasureHint'>교사가 낸 핵심 문제를 맵 안의 보물상자로 배치합니다.</div></div><input id='treasure_enabled' type='checkbox' hidden><div class='treasureModeButtons' role='group' aria-label='보물상자 문제 모드'><button type='button' class='treasureModeBtn active' data-treasure='off'>보물상자 OFF</button><button type='button' class='treasureModeBtn' data-treasure='on'>보물상자 ON</button></div></div><div id='treasureConfig' class='treasureConfig'><div class='treasureTopRow'><div class='field'><label>보물 문제 수</label><input id='treasure_count' type='number' min='1' max='12' value='1'></div><div class='treasureHint'>모든 학생이 각 보물상자를 1번씩 풀 수 있습니다. 정답 시 보물 점수가 총점에 더해집니다.</div></div><div id='treasureEditor' class='treasureEditor'></div></div></div>
-      <div class='helpBox full teamFixedBox'><b>팀전 색상 고정</b><div class='teamLegend'><span class='teamChip team-A'>A 파랑</span><span class='teamChip team-B'>B 빨강</span><span class='teamChip team-C'>C 노랑</span><span class='teamChip team-D'>D 초록</span><span class='teamChip team-E'>E 회색</span></div></div>
+      <div class='lobbyBar full'><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg><span>2. 게임 방식</span></div>
+      <div class='field'><label><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg>게임 모드</label><input id='game_mode' type='hidden' value='solo'><div class='modeButtons'><button type='button' class='modeBtn active' data-mode='solo'>개인전</button><button type='button' class='modeBtn' data-mode='team'>팀전</button></div></div>
+      <div id='teamCountWrap' class='field'><label><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg>팀 수</label><input id='team_count' type='number' min='2' max='5' value='4'></div>
+      <div class='field full'><label><svg class="ic" aria-hidden="true"><use href="#ic-map"/></svg>맵 종류</label><input id='map_type' type='hidden' value='open'><div class='mapButtons'><button type='button' class='mapBtn active' data-map='open'>오픈 스퀘어<small>넓은 자유 이동형</small></button><button type='button' class='mapBtn' data-map='maze'>미로형 맵<small>벽을 피해 만나는 구조</small></button></div></div>
+      <div class='field full treasureModeBox'><div class='treasureModeHeader'><div><label class='treasureSectionLabel'><svg class="ic" aria-hidden="true"><use href="#ic-chest"/></svg>추가 모드 · 보물상자</label><div class='treasureHint'>선생님이 낸 핵심 문제를 맵 안의 보물상자에 숨깁니다.</div></div><input id='treasure_enabled' type='checkbox' hidden><div class='treasureModeButtons' role='group' aria-label='보물상자 문제 모드'><button type='button' class='treasureModeBtn active' data-treasure='off'>보물상자 OFF</button><button type='button' class='treasureModeBtn' data-treasure='on'>보물상자 ON</button></div></div><div id='treasureConfig' class='treasureConfig'><div class='treasureTopRow'><div class='field'><label><svg class="ic" aria-hidden="true"><use href="#ic-chest"/></svg>보물 문제 수</label><input id='treasure_count' type='number' min='1' max='12' value='1'></div><div class='treasureHint'>모든 학생이 각 보물상자를 1번씩 풀 수 있습니다. 정답 시 보물 점수가 총점에 더해집니다.</div></div><div id='treasureEditor' class='treasureEditor'></div></div></div>
+      <div class='helpBox full teamFixedBox'><b><svg class="ic" aria-hidden="true"><use href="#ic-flag"/></svg>팀전 색상 고정</b><div class='teamLegend'><span class='teamChip team-A'>A 파랑</span><span class='teamChip team-B'>B 빨강</span><span class='teamChip team-C'>C 노랑</span><span class='teamChip team-D'>D 초록</span><span class='teamChip team-E'>E 회색</span></div></div>
+      <div class='lobbyBar full'><svg class="ic" aria-hidden="true"><use href="#ic-target"/></svg><span>3. 세부 규칙</span></div>
       <div class='row full teacherSettingsGrid'>
         <div class='field'><label>배틀 문제 수</label><input id='question_count' type='number' min='1' value='1'></div>
         <div class='field'><label>문제당 제한시간(초)</label><input id='question_time_limit' type='number' value='20'></div>
@@ -6271,7 +3635,7 @@ button.soft{
     <div class='teacherFooterRow'>
       <img class='teacherMascotLineup' src='/static/mascot_lineup.png' alt='ReMap 캐릭터 5종'>
       <div class='teacherFooterMeta'>
-        <div class='teacherMusicPanel' aria-label='교사용 음악 모드'><button type='button' class='musicToggleBtn off'>🔇 음악모드 OFF</button><label class='musicVolumeLabel'>음량 <input type='range' class='musicVolume' min='0' max='100' value='35'></label><span class='musicHint'>교사 화면에서만 재생</span></div>
+        <div class='teacherMusicPanel' aria-label='교사용 음악 모드'><button type='button' class='musicToggleBtn off'><svg class="ic" aria-hidden="true"><use href="#ic-sound-off"/></svg>음악모드 OFF</button><label class='musicVolumeLabel'>음량 <input type='range' class='musicVolume' min='0' max='100' value='35'></label><span class='musicHint'>교사 화면에서만 재생</span></div>
         <div class='teacherCredit'><div class='creditHeadline'>문제를 만드는 학생, 배움의 주체가 되다</div><div class='creditSubtitle'>- 학생 주도형 복습 소프트웨어 ReMap의 개발 및 적용 -</div><div class='creditScope'>연구 적용 대상: 고등학교 1·2학년<br>활용 가능 대상: 초·중·고 전 학년 · 활용 교과: 전 교과</div></div>
       </div>
     </div>
@@ -6279,8 +3643,27 @@ button.soft{
 </section>
 <section id='operateScreen'>
   <div class='opHeader'>
-    <div class='panel codeBox'><div class='codeTextBlock'><div class='mini'>학생 입장 코드</div><div id='codeValue' class='codeValue'>----</div><div id='studentJoinUrl' class='joinUrl'>학생 접속 주소 준비 중</div><div class='accessActions'><button id='copyStudentUrlBtn' type='button' class='ghost'>주소 복사</button></div></div><div class='qrPanel'><img id='joinQr' class='joinQr' alt='학생 입장 QR 코드'><div class='qrCaption'>스마트폰 카메라로 스캔</div></div></div>
-    <div class='panel summaryPanel'><div class='headerMeta'><div class='miniCard primary'><span class='mini'>상태</span><strong id='stateValue'>준비 중</strong></div><div class='miniCard compact'><span class='mini'>참가자</span><strong id='playerCountValue'>0명</strong></div><div class='miniCard primary'><span class='mini'>남은 시간</span><strong id='remainValue'>3:00</strong></div><div class='miniCard compact'><span class='mini'>팀별 인원</span><strong id='teamCountValue'>-</strong></div><div class='miniCard compact'><span class='mini'>미제출</span><strong id='unsubmittedValue'>0명</strong></div></div><div class='opButtons' id='opButtons'><button id='startBtn'>게임 시작</button><button id='endBtn' class='danger'>게임 종료</button><button id='ceremonyBtn' class='ceremonyBtn' type='button'>시상식 보기</button><button id='resetBtn' class='ghost'>다음 게임 준비</button><button id='exportQuestionsBtn' class='soft'>문제·결과 엑셀 다운로드</button><button id='aiReviewBtn' class='soft' type='button'>AI 문제 검토</button><button id='newRoomBtn' class='soft'>새 방 설정</button></div><div class='teacherMusicPanel' aria-label='교사용 음악 모드'><button type='button' class='musicToggleBtn off'>🔇 음악모드 OFF</button><label class='musicVolumeLabel'>음량 <input type='range' class='musicVolume' min='0' max='100' value='35'></label><span class='musicHint'>교사 화면에서만 재생</span></div></div>
+    <div class='panel codeBox'>
+      <div class='codeTextBlock'>
+        <span class='inviteKicker'><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg>친구들을 초대하세요</span>
+        <div id='codeValue' class='codeValue'>----</div>
+        <div id='studentJoinUrl' class='joinUrl'>학생 접속 주소 준비 중</div>
+        <div class='accessActions'><button id='copyStudentUrlBtn' type='button' class='ghost'><svg class="ic" aria-hidden="true"><use href="#ic-copy"/></svg>주소 복사</button></div>
+      </div>
+      <div class='qrPanel'>
+        <img id='joinQr' class='joinQr' alt='학생 입장 QR 코드'>
+        <div class='qrCaption'><svg class="ic" aria-hidden="true"><use href="#ic-qr"/></svg>카메라로 스캔</div>
+      </div>
+    </div>
+    <div class='panel summaryPanel'><div class='headerMeta'><div class='miniCard primary'><span class='mini'>상태</span><strong id='stateValue'>준비 중</strong></div><div class='miniCard compact'><span class='mini'>참가자</span><strong id='playerCountValue'>0명</strong></div><div class='miniCard primary'><span class='mini'>남은 시간</span><strong id='remainValue'>3:00</strong></div><div class='miniCard compact'><span class='mini'>팀별 인원</span><strong id='teamCountValue'>-</strong></div><div class='miniCard compact'><span class='mini'>미제출</span><strong id='unsubmittedValue'>0명</strong></div></div><div class='opButtons' id='opButtons'>
+        <button id='startBtn'><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg>게임 시작</button>
+        <button id='endBtn' class='danger'><svg class="ic" aria-hidden="true"><use href="#ic-stop"/></svg>게임 종료</button>
+        <button id='ceremonyBtn' class='ceremonyBtn' type='button'><svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>시상식 보기</button>
+        <button id='resetBtn' class='ghost'><svg class="ic" aria-hidden="true"><use href="#ic-refresh"/></svg>다음 게임 준비</button>
+        <button id='exportQuestionsBtn' class='soft'><svg class="ic" aria-hidden="true"><use href="#ic-download"/></svg>엑셀 다운로드</button>
+        <button id='aiReviewBtn' class='soft' type='button'><svg class="ic" aria-hidden="true"><use href="#ic-bulb"/></svg>AI 문제 검토</button>
+        <button id='newRoomBtn' class='soft'><svg class="ic" aria-hidden="true"><use href="#ic-plus"/></svg>새 방 설정</button>
+      </div><div class='teacherMusicPanel' aria-label='교사용 음악 모드'><button type='button' class='musicToggleBtn off'><svg class="ic" aria-hidden="true"><use href="#ic-sound-off"/></svg>음악모드 OFF</button><label class='musicVolumeLabel'>음량 <input type='range' class='musicVolume' min='0' max='100' value='35'></label><span class='musicHint'>교사 화면에서만 재생</span></div></div>
   </div>
   <div class='opMain'>
     <div class='col leftCol'>
@@ -6289,7 +3672,7 @@ button.soft{
     </div>
     <div class='centerCol'>
       <div class='panel mapPanel'>
-        <div class='mapHeader'><div class='mapTitleWrap'><h3>실시간 맵 보기</h3><div class='mini'>중앙 맵에서 학생 위치와 미로 벽을 바로 확인합니다.</div></div><button id='clearBgLiveBtn' class='ghost' style='width:auto'>기본 배경 복원</button></div>
+        <div class='mapHeader'><div class='mapTitleWrap'><h3><svg class="ic" aria-hidden="true"><use href="#ic-map"/></svg>실시간 맵</h3><div class='mini'>학생 위치와 막힌 구역을 한눈에 확인합니다.</div></div><button id='clearBgLiveBtn' class='ghost flat'><svg class="ic" aria-hidden="true"><use href="#ic-refresh"/></svg>기본 배경</button></div>
         <div class='mapWrap'><div id='teacherMapZoomControls' class='teacherMapZoomControls' aria-label='교사용 맵 크기 조절'><button id='teacherMapZoomOutBtn' type='button'>−</button><span id='teacherMapZoomValue'>75%</span><button id='teacherMapZoomInBtn' type='button'>＋</button></div><canvas id='teacherCanvas' width='1060' height='612'></canvas></div>
       </div>
     </div>
@@ -6305,12 +3688,12 @@ button.soft{
 <div id='settingsModal' class='settingsModal' aria-hidden='true'>
   <div class='settingsCard' role='dialog' aria-modal='true' aria-labelledby='settingsTitle'>
     <button id='settingsClose' class='settingsClose' type='button' aria-label='설정 닫기'>×</button>
-    <h2 id='settingsTitle' class='settingsTitle'>⚙ ReMap 설정</h2>
+    <h2 id='settingsTitle' class='settingsTitle'><svg class="ic" aria-hidden="true"><use href="#ic-gear"/></svg>ReMap 설정</h2>
     <div class='settingsLead'>AI 문제 검토, 학생 접속 주소, 서버 상태를 한곳에서 확인합니다. API 키는 학생 화면으로 전송되지 않습니다.</div>
     <span id='versionBadge' class='versionBadge'>ReMap 상태 확인 중</span>
     <div class='settingsGrid'>
       <section class='settingsSection'>
-        <h3>AI 문제 검토</h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#ic-bulb"/></svg>AI 문제 검토</h3>
         <div id='aiConnectionStatus' class='settingsStatus warn'>AI 상태 확인 중</div>
         <label for='geminiApiKeyInput'>Gemini API 키</label>
         <div class='apiKeyWrap'><input id='geminiApiKeyInput' type='password' autocomplete='off' placeholder='새 API 키를 입력하세요'><button id='toggleApiKeyBtn' type='button' class='ghost'>보기</button></div>
@@ -6323,13 +3706,13 @@ button.soft{
         <div class='settingsNote'>기본값은 실행 중에만 유지됩니다. 저장을 선택한 Windows PC에서는 현재 Windows 계정에 묶어 암호화해 보관합니다.</div>
       </section>
       <section class='settingsSection'>
-        <h3>학생 접속 주소</h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#ic-link"/></svg>학생 접속 주소</h3>
         <div class='settingsStatus'>교사용 화면의 QR 코드 또는 주소 복사를 이용해 학생에게 접속 정보를 안내합니다.</div>
         <div class='settingsButtons'><button id='settingsCopyStudentUrlBtn' type='button'>주소 복사</button></div>
         <div id='settingsStudentUrl' class='settingsNote'>학생 접속 주소 확인 중</div>
       </section>
       <section class='settingsSection full'>
-        <h3>🩺 시스템 상태</h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#ic-pulse"/></svg>시스템 상태</h3>
         <div id='diagGrid' class='diagGrid'><div class='diagItem'><span>서버</span><strong>확인 중</strong></div></div>
         <div id='diagNote' class='settingsNote'></div>
       </section>
@@ -6339,13 +3722,14 @@ button.soft{
 <div id='qrModal' class='qrModal' aria-hidden='true'>
   <div class='qrModalCard' role='dialog' aria-modal='true' aria-labelledby='qrModalTitle'>
     <button id='qrModalClose' class='qrModalClose' type='button' aria-label='QR 확대 닫기'>×</button>
-    <div id='qrModalTitle' class='qrModalTitle'>학생 입장 QR</div>
+    <div id='qrModalTitle' class='qrModalTitle'><svg class="ic" aria-hidden="true"><use href="#ic-qr"/></svg>학생 입장 QR</div>
     <div id='qrModalCode' class='qrModalCode'>----</div>
     <img id='qrModalImg' class='qrModalImg' alt='확대된 학생 입장 QR 코드'>
     <div id='qrModalUrl' class='qrModalUrl'>학생 접속 주소 준비 중</div>
     <div class='qrModalHint'>학생 스마트폰 카메라로 이 QR을 스캔하세요.</div>
   </div>
 </div>
+<script>__RM_WORLD_JS__</script>
 <script>
 let bgDataUrl=null,currentState=null,editingRoom=false,lastGameEndPayload=null;
 const createScreen=document.getElementById('createScreen'),operateScreen=document.getElementById('operateScreen');
@@ -6365,7 +3749,7 @@ const teacherMusicTracks={
 teacherMusicTracks.wait.loop=true;teacherMusicTracks.main.loop=true;teacherMusicTracks.win.loop=false;
 Object.values(teacherMusicTracks).forEach(a=>{a.preload='auto';a.volume=teacherMusic.volume;});
 function updateMusicControls(message){
-  document.querySelectorAll('.musicToggleBtn').forEach(btn=>{btn.textContent=teacherMusic.enabled?'🎵 음악모드 ON':'🔇 음악모드 OFF';btn.classList.toggle('off',!teacherMusic.enabled);});
+  document.querySelectorAll('.musicToggleBtn').forEach(btn=>{btn.innerHTML=teacherMusic.enabled?'<svg class="ic" aria-hidden="true"><use href="#ic-sound-on"/></svg>음악모드 ON':'<svg class="ic" aria-hidden="true"><use href="#ic-sound-off"/></svg>음악모드 OFF';btn.classList.toggle('off',!teacherMusic.enabled);});
   document.querySelectorAll('.musicVolume').forEach(sl=>{sl.value=String(Math.round(teacherMusic.volume*100));});
   if(message){document.querySelectorAll('.musicHint').forEach(el=>{el.textContent=message;});}
   else{document.querySelectorAll('.musicHint').forEach(el=>{el.textContent=teacherMusic.enabled?'교사 화면에서만 재생':'음악모드 버튼을 누르면 재생';});}
@@ -6422,13 +3806,62 @@ function isTreasureEnabled(){return !!treasureEnabledInput?.checked;}
 function syncTreasureModeButtons(){document.querySelectorAll('.treasureModeBtn').forEach(btn=>{btn.classList.toggle('active',(btn.dataset.treasure==='on')===isTreasureEnabled());});}
 function setTreasureEnabled(enabled){if(treasureEnabledInput)treasureEnabledInput.checked=!!enabled;syncTreasureModeButtons();renderTreasureEditor();}
 function ensureTreasureDraftCount(){const count=Math.max(1,Math.min(12,Number(treasureCountInput?.value||1)));while(treasureDraft.length<count){treasureDraft.push({text:'',choices:['','','',''],answer:0,score:5});}if(treasureDraft.length>count)treasureDraft.length=count;}
-function renderTreasureEditor(){if(!treasureEditor||!treasureConfig)return;const enabled=isTreasureEnabled();treasureConfig.classList.toggle('active',enabled);syncTreasureModeButtons();if(!enabled){treasureEditor.innerHTML='';return;}ensureTreasureDraftCount();treasureEditor.innerHTML=treasureDraft.map((q,idx)=>`<div class='treasureItem'><div class='treasureItemHeader'><span>🎁 보물상자 ${idx+1}</span><span class='mini'>교사 출제</span></div><div class='treasureQuestionScoreRow'><textarea class='treasureQuestionInput' data-treasure-field='text' data-idx='${idx}' placeholder='보물상자 문제를 입력하세요'>${escapeHtml(q.text||'')}</textarea><div class='treasureScoreBox'><label>보물 점수</label><input data-treasure-field='score' data-idx='${idx}' type='number' min='1' max='50' value='${Number(q.score||5)}'></div></div><div class='treasureChoices'>${['①','②','③','④'].map((n,i)=>`<div class='treasureChoiceRow'><span class='treasureChoiceNo'>${n}</span><input type='text' data-treasure-field='choice' data-idx='${idx}' data-cidx='${i}' placeholder='선택지 ${i+1}' value='${escapeHtml(q.choices[i]||'')}'><label class='treasureAnswerPick'><input type='radio' name='treasure_answer_${idx}' data-treasure-field='answer' data-idx='${idx}' value='${i}' ${Number(q.answer)===i?'checked':''}>정답</label></div>`).join('')}</div></div>`).join('');treasureEditor.querySelectorAll('[data-treasure-field]').forEach(el=>{el.oninput=el.onchange=()=>{const idx=Number(el.dataset.idx);const field=el.dataset.treasureField;if(!treasureDraft[idx])return;if(field==='text')treasureDraft[idx].text=el.value;else if(field==='choice')treasureDraft[idx].choices[Number(el.dataset.cidx)]=el.value;else if(field==='answer')treasureDraft[idx].answer=Number(el.value);else if(field==='score')treasureDraft[idx].score=Math.max(1,Math.min(50,Number(el.value||5)));};});}
+function renderTreasureEditor(){if(!treasureEditor||!treasureConfig)return;const enabled=isTreasureEnabled();treasureConfig.classList.toggle('active',enabled);syncTreasureModeButtons();if(!enabled){treasureEditor.innerHTML='';return;}ensureTreasureDraftCount();treasureEditor.innerHTML=treasureDraft.map((q,idx)=>`<div class='treasureItem'><div class='treasureItemHeader'><span><svg class="ic" aria-hidden="true"><use href="#ic-chest"/></svg>보물상자 ${idx+1}</span><span class='mini'>교사 출제</span></div><div class='treasureQuestionScoreRow'><textarea class='treasureQuestionInput' data-treasure-field='text' data-idx='${idx}' placeholder='보물상자 문제를 입력하세요'>${escapeHtml(q.text||'')}</textarea><div class='treasureScoreBox'><label>보물 점수</label><input data-treasure-field='score' data-idx='${idx}' type='number' min='1' max='50' value='${Number(q.score||5)}'></div></div><div class='treasureChoices'>${[1,2,3,4].map((n,i)=>`<div class='treasureChoiceRow'><span class='treasureChoiceNo'>${n}</span><input type='text' data-treasure-field='choice' data-idx='${idx}' data-cidx='${i}' placeholder='선택지 ${i+1}' value='${escapeHtml(q.choices[i]||'')}'><label class='treasureAnswerPick'><input type='radio' name='treasure_answer_${idx}' data-treasure-field='answer' data-idx='${idx}' value='${i}' ${Number(q.answer)===i?'checked':''}>정답</label></div>`).join('')}</div></div>`).join('');treasureEditor.querySelectorAll('[data-treasure-field]').forEach(el=>{el.oninput=el.onchange=()=>{const idx=Number(el.dataset.idx);const field=el.dataset.treasureField;if(!treasureDraft[idx])return;if(field==='text')treasureDraft[idx].text=el.value;else if(field==='choice')treasureDraft[idx].choices[Number(el.dataset.cidx)]=el.value;else if(field==='answer')treasureDraft[idx].answer=Number(el.value);else if(field==='score')treasureDraft[idx].score=Math.max(1,Math.min(50,Number(el.value||5)));};});}
 function collectTreasureQuestions(){if(!isTreasureEnabled())return [];ensureTreasureDraftCount();return treasureDraft.map(q=>({text:(q.text||'').trim(),choices:(q.choices||[]).map(c=>(c||'').trim()),answer:Number(q.answer||0),score:Number(q.score||5)}));}
 function validateTreasureQuestions(items){if(!isTreasureEnabled())return true;if(!items.length)return false;return items.every(q=>q.text&&q.choices&&q.choices.length===4&&q.choices.every(Boolean)&&Number.isFinite(q.answer)&&q.answer>=0&&q.answer<4&&Number(q.score)>0);}
 document.querySelectorAll('.treasureModeBtn').forEach(btn=>btn.onclick=()=>setTreasureEnabled(btn.dataset.treasure==='on'));if(treasureEnabledInput)treasureEnabledInput.onchange=()=>setTreasureEnabled(!!treasureEnabledInput.checked);if(treasureCountInput)treasureCountInput.oninput=()=>{ensureTreasureDraftCount();renderTreasureEditor();};renderTreasureEditor();
 function syncModeUI(){const isTeam=gameModeSelect.value==='team';teamCountWrap.style.display=isTeam?'block':'none';modeButtons.forEach(btn=>btn.classList.toggle('active',btn.dataset.mode===gameModeSelect.value));}
 function syncMapUI(){mapButtons.forEach(btn=>btn.classList.toggle('active',btn.dataset.map===mapTypeSelect.value));}
 modeButtons.forEach(btn=>btn.onclick=()=>{gameModeSelect.value=btn.dataset.mode;syncModeUI();});mapButtons.forEach(btn=>btn.onclick=()=>{mapTypeSelect.value=btn.dataset.map;syncMapUI();});syncModeUI();syncMapUI();
+/* Who is already on screen, so only genuinely new arrivals get the pop. */
+const rosterSeen=new Set();
+function renderRoster(participants){
+  if(!participants.length){
+    rosterSeen.clear();
+    participantBox.innerHTML='<div class="empty">학생이 들어오면 여기에 캐릭터가 나타납니다.</div>';
+    return;
+  }
+  const ids=new Set();
+  participantBox.innerHTML='<div class="rosterGrid">'+participants.map(p=>{
+    const id=String(p.id||p.nickname);
+    ids.add(id);
+    const fresh=!rosterSeen.has(id);
+    const color=p.color||'#94a3b8';
+    const cls=['rosterCard'];
+    if(fresh)cls.push('justJoined');
+    if(p.pending)cls.push('isPending');
+    else if(p.submitted)cls.push('isReady');
+    return `<div class="${cls.join(' ')}">
+      <span class="rosterPuff" aria-hidden="true"></span>
+      <img class="rosterAvatar" src="${escapeHtml(buildCharacterSvgUrl(color))}" alt="">
+      <span class="rosterName">${escapeHtml(p.nickname)}</span>
+      ${p.team?`<span class="rosterTeam team-${escapeHtml(p.team)}">${escapeHtml(p.team)}</span>`:''}
+      <span class="rosterState">${p.pending?'입장 중':(p.submitted?'준비 완료':'문제 작성 중')}</span>
+    </div>`;
+  }).join('')+'</div>';
+  rosterSeen.clear();
+  ids.forEach(id=>rosterSeen.add(id));
+}
+
+/* Any number a teacher watches gets a small bump when it actually changes. */
+function setStat(id,value){
+  const el=document.getElementById(id);
+  if(!el)return;
+  const next=String(value);
+  if(el.textContent===next)return;
+  el.textContent=next;
+  const card=el.closest('.miniCard');
+  if(!card)return;
+  card.classList.remove('pop');
+  void card.offsetWidth;
+  card.classList.add('pop');
+}
+
+function buildCharacterSvgUrl(color){
+  const raw=String(color||'').replace(/[^0-9a-fA-F]/g,'');
+  const hex=raw.length===3?raw.split('').map(c=>c+c).join(''):(raw.length>=6?raw.slice(0,6):'94a3b8');
+  return '/character/'+hex.toLowerCase()+'.svg';
+}
 function statusText(s){return s==='countdown'?'시작 대기':s==='running'?'게임 진행 중':s==='finished'?'게임 종료':s==='lobby'?'대기 중':'준비 중'}
 function fmt(sec){sec=Number(sec||0);return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`}
 function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]))}
@@ -6548,7 +3981,12 @@ function renderDiagnostics(data){
   diagGrid.innerHTML=rows.map(row=>`<div class='diagItem'><span>${escapeHtml(row[0])}</span><strong>${escapeHtml(row[1])}</strong></div>`).join('');
   document.getElementById('diagNote').textContent=data.local_settings_allowed?`저장 위치: ${data.data_dir||'-'}`:'원격 화면에서는 로컬 저장 경로와 네트워크 목록을 숨깁니다.';
   document.getElementById('settingsStudentUrl').textContent=`학생 접속: ${document.getElementById('studentJoinUrl')?.textContent||data.student_base_url||location.origin}`;
-  document.getElementById('openDataFolderBtn').disabled=!data.local_settings_allowed;
+  // 'openDataFolderBtn' was dropped from the markup in an earlier version while
+  // this line stayed behind, so renderDiagnostics threw and the settings panel
+  // reported "설정 상태를 불러오지 못했습니다". Guarded, not removed, in case the
+  // button comes back.
+  const dataFolderBtn=document.getElementById('openDataFolderBtn');
+  if(dataFolderBtn)dataFolderBtn.disabled=!data.local_settings_allowed;
 }
 function setModelOptions(models,selected){
   availableAiModels=Array.isArray(models)?models:[];
@@ -6648,16 +4086,16 @@ function connectTeacherSocket(){
   roomTitleBar.textContent='REMAP';
   document.getElementById('codeValue').textContent=room.code||'----';
   refreshAccessInfo(room.code||'');
-  document.getElementById('stateValue').textContent=statusText(msg.game_status);
-  document.getElementById('playerCountValue').textContent=(participants.length||0)+'명';
+  setStat('stateValue',statusText(msg.game_status));
+  setStat('playerCountValue',(participants.length||0)+'명');
   document.getElementById('remainValue').textContent=fmt(msg.remaining_time);
-  document.getElementById('teamCountValue').textContent=(msg.team_counts&&msg.team_counts.length?msg.team_counts.map(t=>`${t.team}:${Number(t.count||0)}`).join(' / '):'-');
-  document.getElementById('unsubmittedValue').textContent=(Number(msg.unsubmitted_count||0))+'명';
+  setStat('teamCountValue',(msg.team_counts&&msg.team_counts.length?msg.team_counts.map(t=>`${t.team}:${Number(t.count||0)}`).join(' / '):'-'));
+  setStat('unsubmittedValue',(Number(msg.unsubmitted_count||0))+'명');
   roomBox.innerHTML=`<div class='item'><span>방 제목</span><strong>${escapeHtml(room.title||'-')}</strong></div><div class='item'><span>방장</span><strong>${escapeHtml(room.owner||settings.teacher_owner||'-')}</strong></div><div class='item'><span>방 코드</span><strong>${escapeHtml(room.code||'-')}</strong></div><div class='item'><span>게임 모드</span><strong>${teamMode?'팀전':'개인전'}</strong></div>${teamMode?`<div class='item'><span>팀 수</span><strong>${Number(room.team_count||0)||'-'}</strong></div>`:''}<div class='item'><span>맵 종류</span><strong>${escapeHtml(room.map_label||'-')}</strong></div><div class='item'><span>보물상자</span><strong>${settings.treasure_enabled?'ON':'OFF'}</strong></div><div class='item'><span>배틀 문제 수</span><strong>${Number(settings.question_count||0)}</strong></div><div class='item'><span>제한시간</span><strong>${Number(settings.question_time_limit||0)}초</strong></div><div class='item'><span>점수</span><strong>${Number(settings.score_win||0)}/${Number(settings.score_draw||0)}/${Number(settings.score_lose||0)}</strong></div>`;
-  participantBox.innerHTML=participants.length?participants.map(p=>`<div class='item'><span>${escapeHtml(p.nickname)}${p.team?` (${escapeHtml(p.team)})`:''}</span><strong class='${p.submitted?'submitDone':'submitWait'}'>${p.submitted?'제출 완료':'미제출'}</strong></div>`).join(''):'<div class="mini">아직 참가자가 없습니다.</div>';
+  renderRoster(participants);
   rankingBox.innerHTML=rankings.length?rankings.map(r=>`<div class='item'><span>${Number(r.rank)||'-'}. ${escapeHtml(r.nickname)}${teamMode&&r.team?` (${escapeHtml(r.team)})`:''}</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">순위 없음</div>';
   teamRankingBox.innerHTML=teamMode?(teamRankings.length?teamRankings.map(r=>`<div class='item'><span>${Number(r.rank)||'-'}. ${escapeHtml(r.team)}팀</span><strong>${Number(r.score||0)}</strong></div>`).join(''):'<div class="mini">팀 순위 없음</div>'):'<div class="mini">개인전 모드</div>';
-  battleBox.innerHTML=battles.length?battles.map(b=>`<div class='item'><span>${(b.players||[]).map(escapeHtml).join(' vs ')}</span><strong>${Number(b.progress||0)}/${Number(b.total||0)}</strong></div>`).join(''):'<div class="mini">진행 중인 배틀 없음</div>';if(treasureSummaryBox){const treasures=msg.treasure_summary||[];treasureSummaryBox.innerHTML=treasures.length?treasures.map(t=>`<div class='treasureSummaryItem'><span>🎁 ${Number(t.index)||'-'}번 · ${Number(t.score||0)}점<br><span class='mini'>정답 ${Number(t.correct_count||0)}명</span></span><strong>${Number(t.solved_count||0)}/${Number(t.player_count||0)}명 풀이</strong></div>`).join(''):'<div class="mini">보물상자 모드 OFF</div>';};
+  battleBox.innerHTML=battles.length?battles.map(b=>`<div class='item'><span>${(b.players||[]).map(escapeHtml).join(' vs ')}</span><strong>${Number(b.progress||0)}/${Number(b.total||0)}</strong></div>`).join(''):'<div class="empty">진행 중인 배틀 없음</div>';if(treasureSummaryBox){const treasures=msg.treasure_summary||[];treasureSummaryBox.innerHTML=treasures.length?treasures.map(t=>`<div class='treasureSummaryItem'><span>${Number(t.index)||'-'}번 · ${Number(t.score||0)}점<br><span class='mini'>정답 ${Number(t.correct_count||0)}명</span></span><strong>${Number(t.solved_count||0)}/${Number(t.player_count||0)}명 풀이</strong></div>`).join(''):'<div class="mini">보물상자 모드 OFF</div>';};
   logBox.innerHTML=logs.length?logs.slice().reverse().map(l=>`<div class='item'><span>${escapeHtml(l.time)}</span><span>${escapeHtml(l.message)}</span></div>`).join(''):'<div class="mini">로그 없음</div>';
   renderAiReviews(msg.ai_reviews||[], msg.ai_review_meta||{});
   ids.forEach(id=>{const el=document.getElementById(id);if(el&&settings[id]!==undefined&&!editingRoom)el.value=settings[id];});
@@ -6709,7 +4147,7 @@ document.getElementById('newRoomBtn').onclick=async()=>{const btn=document.getEl
 document.getElementById('clearBgLiveBtn').onclick=()=>fetch(teacherApi('/api/teacher/clear_background'),{method:'POST'});
 
 connectTeacherSocket();
-function resizeCanvas(settings){const w=Number(settings.map_width)||1060;const h=Number(settings.map_height)||612;if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;if(settings.background_data_url){if(!bgImage||bgImage.src!==settings.background_data_url){const img=new Image();img.onload=()=>currentState&&scheduleTeacherMapRender(currentState);img.src=settings.background_data_url;bgImage=img;}}else{bgImage=null;}}
+function resizeCanvas(settings){const w=Number(settings.map_width)||1060;const h=Number(settings.map_height)||612;if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;document.documentElement.style.setProperty('--map-aspect',String(w/h));if(settings.background_data_url){if(!bgImage||bgImage.src!==settings.background_data_url){const img=new Image();img.onload=()=>currentState&&scheduleTeacherMapRender(currentState);img.src=settings.background_data_url;bgImage=img;}}else{bgImage=null;}}
 function buildTeacherEndPayload(){const msg=currentState||{};const players=(msg.players||[]).slice().sort((a,b)=>(Number(b.score||0)-Number(a.score||0))||(Number(b.correct_count||0)-Number(a.correct_count||0))||String(a.nickname||'').localeCompare(String(b.nickname||'')));const best=players.slice().sort((a,b)=>(Number(b.correct_count||0)-Number(a.correct_count||0))||(Number(a.answer_count||0)-Number(b.answer_count||0))||String(a.nickname||'').localeCompare(String(b.nickname||'')))[0]||null;const most=players.slice().sort((a,b)=>(Number(b.battles_played||0)-Number(a.battles_played||0))||(Number(b.correct_count||0)-Number(a.correct_count||0))||String(a.nickname||'').localeCompare(String(b.nickname||'')))[0]||null;return {rankings:msg.rankings||players.map((p,i)=>({...p,rank:i+1})),team_rankings:msg.team_rankings||[],logs:msg.student_logs||msg.logs||[],player_stats:players.map(p=>({nickname:p.nickname,team:p.team,score:p.score,correct_count:p.correct_count,answer_count:p.answer_count,battles_played:p.battles_played,color:p.color})),best_correct:best?{nickname:best.nickname,correct_count:best.correct_count}:null,most_battles:most?{nickname:most.nickname,battles_played:most.battles_played}:null,winner_team:(msg.team_rankings&&msg.team_rankings[0])||null};}
 let teacherCeremonyWindow=null;
 function openTeacherCeremony(){
@@ -6799,20 +4237,49 @@ function teacherSmoothRenderFrame(now){
   }
 }
 
-function drawWalls(walls){(walls||[]).forEach(w=>{const radius=Math.min(14,Math.min(w.w,w.h)*0.22);const g=ctx.createLinearGradient(w.x,w.y,w.x+w.w,w.y+w.h);g.addColorStop(0,'#7fb6ef');g.addColorStop(.55,'#5d8fda');g.addColorStop(1,'#4d78c6');ctx.save();ctx.shadowColor='rgba(59,130,246,0.18)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;ctx.fillStyle=g;roundRect(w.x,w.y,w.w,w.h,radius,true,false);ctx.restore();ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=2;roundRect(w.x,w.y,w.w,w.h,radius,false,true);ctx.fillStyle='rgba(255,255,255,.16)';roundRect(w.x+4,w.y+4,Math.max(8,w.w-8),Math.max(6,Math.min(w.h*0.24,16)),Math.max(4,radius*0.5),true,false);});ctx.lineWidth=1;}
-function renderMap(msg){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);const hasMaze=(msg.map_walls||[]).length>0;if(bgImage&&bgImage.complete){ctx.drawImage(bgImage,0,0,canvas.width,canvas.height)}else{const bg=ctx.createLinearGradient(0,0,canvas.width,canvas.height);bg.addColorStop(0,'#eaf2ff');bg.addColorStop(.55,'#dbeafe');bg.addColorStop(1,'#cfe2ff');ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='rgba(255,255,255,.30)';ctx.fillRect(14,14,canvas.width-28,canvas.height-28)}ctx.strokeStyle=hasMaze?'rgba(37,99,235,0.08)':'rgba(37,99,235,0.09)';for(let x=0;x<canvas.width;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}for(let y=0;y<canvas.height;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}drawWalls(msg.map_walls||[]);drawTreasureChests(msg.treasure_chests||[]);(msg.players||[]).forEach(p=>{try{drawPlayer(p)}catch(e){console.warn('teacher drawPlayer failed',e,p);}})}
+function renderMap(msg){
+  const teamMode=!!(currentState&&currentState.room&&currentState.room.game_mode==='team');
+  RemapWorld.paintScene(ctx,{
+    width:canvas.width,height:canvas.height,
+    bgImage:bgImage,
+    walls:msg.map_walls||[],
+    chests:msg.treasure_chests||[],
+    solvedIds:{has:function(){return false;}},
+    players:msg.players||[],
+    time:(performance.now?performance.now():Date.now()),
+    playerOptions:function(p){
+      const bodyColor=p.color||'#60a5fa';
+      return {bodyColor:bodyColor,mascot:getPlayerMascot(bodyColor),
+              teamLabel:(teamMode&&p.team)?(' ['+p.team+']'):''};
+    }
+  });
+}
 function hexToRgb(hex){const clean=(hex||'#60a5fa').replace('#','');const normalized=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;const n=parseInt(normalized,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}function darkenColor(hex,factor=0.22){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.max(0,Math.floor(r*(1-factor)))},${Math.max(0,Math.floor(g*(1-factor)))},${Math.max(0,Math.floor(b*(1-factor)))})`;}function lightenColor(hex,factor=0.18){const {r,g,b}=hexToRgb(hex);return `rgb(${Math.min(255,Math.floor(r+(255-r)*factor))},${Math.min(255,Math.floor(g+(255-g)*factor))},${Math.min(255,Math.floor(b+(255-b)*factor))})`;}function alphaColor(hex,alpha){const {r,g,b}=hexToRgb(hex);return `rgba(${r},${g},${b},${alpha})`;}
 function normalizeCharacterColor(color){const raw=String(color||'').trim();const cleaned=raw.replace(/[^0-9a-fA-F]/g,'');if(cleaned.length===3){return cleaned.split('').map(ch=>ch+ch).join('').toLowerCase();}if(cleaned.length>=6){return cleaned.slice(0,6).toLowerCase();}return '60a5fa';}
 function buildCharacterSvgUrl(color){return `/character/${normalizeCharacterColor(color)}.svg`; }
 const playerMascotCache={};
 function getPlayerMascot(color){const key=normalizeCharacterColor(color);if(!playerMascotCache[key]){const img=new Image();img.onload=()=>{if(currentState)scheduleTeacherMapRender(currentState);};img.onerror=()=>{playerMascotCache[key]=null;};img.src=buildCharacterSvgUrl(key);playerMascotCache[key]=img;}return playerMascotCache[key];}
-function drawTreasureChests(chests){(chests||[]).forEach(ch=>{const x=Number(ch.x||0),y=Number(ch.y||0);if(!x||!y)return;ctx.save();ctx.translate(x,y);ctx.shadowColor='rgba(146,64,14,.25)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;ctx.fillStyle='#b45309';ctx.fillRect(-15,-8,30,22);ctx.fillStyle='#fbbf24';ctx.fillRect(-13,-6,26,18);ctx.fillStyle='#92400e';ctx.fillRect(-16,-16,32,12);ctx.fillStyle='#fde68a';ctx.fillRect(-13,-13,26,5);ctx.fillStyle='#78350f';ctx.fillRect(-2,-16,4,34);ctx.fillStyle='#fef3c7';ctx.beginPath();ctx.arc(0,2,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#78350f';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.fillText(String(ch.index||''),0,5);ctx.restore();});}
-function drawPlayer(p){const size=30;const bodyColor=p.color||'#60a5fa';const mascot=getPlayerMascot(bodyColor);ctx.save();if(p.state==='battling'){ctx.globalAlpha=0.45}ctx.translate(p.x,p.y);ctx.shadowColor='rgba(15,23,42,0.18)';ctx.shadowBlur=4;ctx.shadowOffsetY=1;if(mascot&&mascot.complete&&mascot.naturalWidth>0){ctx.drawImage(mascot,-size/2,-size/2,size,size);}else{ctx.fillStyle=bodyColor;ctx.beginPath();ctx.arc(0,0,size/2.4,0,Math.PI*2);ctx.fill();}ctx.shadowColor='transparent';if(p.state==='battling'){ctx.beginPath();ctx.arc(0,0,size/2+5.8,0,Math.PI*2);ctx.strokeStyle='rgba(239,68,68,0.85)';ctx.lineWidth=2.2;ctx.stroke();}ctx.restore();ctx.fillStyle='#173b7a';ctx.font='12px Arial';ctx.textAlign='center';const teamLabel=(currentState&&currentState.room&&currentState.room.game_mode==='team'&&p.team)?` [${p.team}]`:'';ctx.fillText(`${p.nickname}${teamLabel}`,p.x,p.y-25)}
+
 function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();if(fill)ctx.fill();if(stroke)ctx.stroke()}
 showCreate();
 </script>
 </body>
 </html>
 """
+# ---------------------------------------------------------------------------
+# Compose the pages: the design system (tokens, animations, base, components)
+# plus one screen stylesheet each.  Everything is inlined, so no screen needs
+# a CDN or an extra request and the server keeps working offline.
+# ---------------------------------------------------------------------------
+
+def _compose(html: str, screen_css: str, *, world_js: bool = True) -> str:
+    html = html.replace('__REMAP_CSS__', shared_css() + screen_css)
+    html = html.replace('__RM_SPRITE__', ICON_SPRITE)
+    html = html.replace('__RM_WORLD__', WORLD_BACKDROP)
+    html = html.replace('__RM_WORLD_JS__', WORLD_CANVAS_JS if world_js else '')
+    return html
+
 STUDENT_HTML = STUDENT_HTML.replace('__CHAR_COLORS__', json.dumps(CHAR_COLORS))
-TEACHER_HTML = TEACHER_HTML
+STUDENT_HTML = _compose(STUDENT_HTML, STUDENT_CSS)
+TEACHER_HTML = _compose(TEACHER_HTML, TEACHER_CSS)
+TEACHER_CEREMONY_HTML = _compose(TEACHER_CEREMONY_HTML, CEREMONY_CSS, world_js=False)
