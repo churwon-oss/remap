@@ -7,7 +7,7 @@
     "VERSION": "e5d77a995a7d89c4b24498cb8947c3b40e53f4d2c0ba2380796cdb059d237848",
     "app/__init__.py": "611e527a743038052bdf433f86ac979a6bb9cb87a84d4553f9e6ef63de2a0c9c",
     "app/gemini_transport.py": "21f9b0e8f5b4e492f2a0361855f6ddfd2e3f07eb402276f6eca36cd189c01fee",
-    "app/main.py": "c4e1cdd46550ecacd8dd118cd3d029075e1ea5bc0b31776480293e94d09d95db",
+    "app/main.py": "e65c0509ffcdb1582e2e2f6ac38b20aa654969c3a19d174b304ae0bc74cbd23a",
     "app/runtime_config.py": "66e440d0016d1e0a41d33c9cf2172fd0b15c287b0f7333a3ed9c2b1f0f039de8",
     "app/static/brand_character.jpg": "50dc62d0a151be92b823fd49ff9d58a6916fad0af21607170179e6d89e8e35e3",
     "app/static/brand_character.png": "94209a80f4a334a79b8f0bd9a99d373451fa2c7590ba7934ae00afe165bc2e84",
@@ -18,8 +18,8 @@
     "app/static/rm_main_sound.mp3": "b9aa3dd652ad44ac7aa2cbab96778ac9cf2bbfae6293588b2606bee655ebf1ca",
     "app/static/rm_wait_sound.mp3": "1b41c43d6a1220738de95c991955218860e3edfd2b28ed90ccc7b5520492c7ed",
     "app/static/rm_win_sound.mp3": "dc27c81882affd5756c24d554db9bc556bb704e978949b084ec8e68137d9792f",
-    "app/ui_screens.py": "d1d80d5eb7cd02c07422a661da0f6ac5d523df6d3c148d96dc0fa79885cfb3a6",
-    "app/ui_theme.py": "aa6b79b88e3d79d77794327cd33313b8b83f44055e190b07f3370ca646c9bdbd",
+    "app/ui_screens.py": "2da743d77f6ffa46bba39b5c5f4b2a76a2dcb8748676efa6d1945dd958e2b8fc",
+    "app/ui_theme.py": "b3d82b8e244c2ea0c022a8cabb9d51c97a2d85b2ce923f86922d367f7f6ef2f0",
     "render.yaml": "3c9573bbb81a0bc30a6579cdc7c3d4a8b821e305ba70e14d5c607e330d154970",
     "requirements.txt": "22682bfc4557b3d2b7723d1f887ea03f85d1f0c210090adb96afd0e34d97c5c1"
   }

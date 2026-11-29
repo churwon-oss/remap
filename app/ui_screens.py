@@ -347,6 +347,30 @@ body.show-top-leave .topLeaveBtn{display:inline-flex}
 #resultText strong{font-size:19px}
 #resultConfirmBtn{min-width:170px}
 
+/* a one-second curtain so the game visibly *ends* before the stage appears */
+#endTransition{position:fixed;inset:0;z-index:66;display:none;pointer-events:none;overflow:hidden}
+#endTransition .curtain{
+  position:absolute;left:-2%;width:104%;height:52%;
+  /* stage velvet: vertical folds over a warm wood ground */
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(30,42,56,.16) 0 10px, rgba(255,255,255,.07) 10px 34px, rgba(30,42,56,.06) 34px 48px),
+    linear-gradient(180deg,var(--rm-wood),var(--rm-wood-dark));
+  box-shadow:0 0 44px rgba(30,42,56,.45) inset}
+#endTransition .curtain.top{top:0;transform:translateY(-102%);
+  border-bottom:7px solid var(--rm-primary)}
+#endTransition .curtain.bottom{bottom:0;transform:translateY(102%);
+  border-top:7px solid var(--rm-primary)}
+#endTransition .endStamp{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(2.4);
+  opacity:0;white-space:nowrap;
+  font-size:clamp(34px,9vw,78px);font-weight:900;letter-spacing:-2px;color:var(--rm-primary);
+  text-shadow:-4px 0 var(--rm-ink),4px 0 var(--rm-ink),0 -4px var(--rm-ink),0 4px var(--rm-ink),
+              0 12px 0 rgba(30,42,56,.4)}
+#endTransition.play .curtain.top{animation:rmCurtainTop 1.15s var(--rm-ease-out) both}
+#endTransition.play .curtain.bottom{animation:rmCurtainBottom 1.15s var(--rm-ease-out) both}
+#endTransition.play .endStamp{animation:rmStamp 1.15s var(--rm-ease-pop) both}
+
 /* =======================================================================
    CEREMONY (student side)
    ==================================================================== */
@@ -1098,8 +1122,10 @@ window.RemapWorld=(function(){
     }
   }
 
-  function paintGrass(c,x,y,w,h){
-    c.fillStyle='#7cc44a';
+  function paintGrass(c,x,y,w,h,maze){
+    /* the two map types get their own mood: the open square is a sunny
+       meadow, the maze a cooler clipped-hedge garden */
+    c.fillStyle=maze?'#6fbb46':'#7cc44a';
     c.fillRect(x,y,w,h);
     /* a very low contrast checker gives the ground some texture without
        ever looking like a spreadsheet grid */
@@ -1112,15 +1138,53 @@ window.RemapWorld=(function(){
       }
     }
     /* soft lighter meadow patches */
-    for(var i=0;i<9;i++){
+    for(var i=0;i<(maze?6:11);i++){
       var px=x+hash2(i,31)*w, py=y+hash2(i,47)*h;
       var pr=26+hash2(i,59)*54;
       var g=c.createRadialGradient(px,py,0,px,py,pr);
-      g.addColorStop(0,'rgba(170,224,110,.42)');
+      g.addColorStop(0,maze?'rgba(150,212,96,.34)':'rgba(170,224,110,.46)');
       g.addColorStop(1,'rgba(170,224,110,0)');
       c.fillStyle=g;
       c.beginPath(); c.arc(px,py,pr,0,Math.PI*2); c.fill();
     }
+  }
+
+  /* An open square has no hedges to look at, so it gets a stone plaza with
+     a flower ring at its heart. Flat paving only - still walkable. */
+  function paintPlaza(c,w,h){
+    var cx=SHORE+(w-SHORE*2)*0.5, cy=SHORE+(h-SHORE*2)*0.46;
+    var r=Math.max(52,Math.min(w,h)*0.17);
+    c.save();
+    c.translate(cx,cy);
+    c.fillStyle='#ecdcb4';
+    c.beginPath(); c.ellipse(0,0,r,r*0.74,0,0,Math.PI*2); c.fill();
+    c.strokeStyle='rgba(141,85,38,.42)'; c.lineWidth=2.6; c.stroke();
+    c.fillStyle='rgba(255,255,255,.5)';
+    c.beginPath(); c.ellipse(0,0,r*0.66,r*0.49,0,0,Math.PI*2); c.fill();
+    c.strokeStyle='rgba(141,85,38,.3)'; c.lineWidth=2; c.stroke();
+    /* paving joints */
+    c.strokeStyle='rgba(141,85,38,.22)'; c.lineWidth=1.6;
+    for(var i=0;i<10;i++){
+      var a=(Math.PI*2/10)*i;
+      c.beginPath();
+      c.moveTo(Math.cos(a)*r*0.66,Math.sin(a)*r*0.49);
+      c.lineTo(Math.cos(a)*r,Math.sin(a)*r*0.74);
+      c.stroke();
+    }
+    /* a ring of flowers around the rim */
+    var petals=['#ff8aa8','#ffd94a','#fff1f4','#b7f0ff','#ff9f68'];
+    for(var k=0;k<14;k++){
+      var ang=(Math.PI*2/14)*k+0.2;
+      var fx=Math.cos(ang)*r*0.87, fy=Math.sin(ang)*r*0.645;
+      c.fillStyle=petals[k%petals.length];
+      for(var q=0;q<5;q++){
+        var pa=(Math.PI*2/5)*q;
+        c.beginPath(); c.arc(fx+Math.cos(pa)*2.7,fy+Math.sin(pa)*2.7,2.1,0,Math.PI*2); c.fill();
+      }
+      c.fillStyle='#f2a93b';
+      c.beginPath(); c.arc(fx,fy,1.5,0,Math.PI*2); c.fill();
+    }
+    c.restore();
   }
 
   function paintPath(c,w,h){
@@ -1143,7 +1207,7 @@ window.RemapWorld=(function(){
     c.restore();
   }
 
-  function paintShore(c,w,h){
+  function paintShore(c,w,h,maze){
     var sand=6;                 /* water rim, then beach, then meadow      */
     /* beach */
     c.save();
@@ -1164,9 +1228,10 @@ window.RemapWorld=(function(){
     c.save();
     roundRect(c,SHORE,SHORE,w-SHORE*2,h-SHORE*2,16);
     c.clip();
-    paintGrass(c,0,0,w,h);
+    paintGrass(c,0,0,w,h,maze);
     paintPath(c,w,h);
-    paintDecor(c,w,h);
+    if(!maze) paintPlaza(c,w,h);
+    paintDecor(c,w,h,maze);
     c.restore();
 
     /* grass lip, beach outline, island outline */
@@ -1235,10 +1300,10 @@ window.RemapWorld=(function(){
     });
   }
 
-  function paintDecor(c,w,h){
+  function paintDecor(c,w,h,maze){
     /* flat ground dressing only: nothing here ever blocks movement */
     paintFlatProps(c,w,h);
-    var count=Math.round((w*h)/5200);
+    var count=Math.round((w*h)/(maze?6400:4400));
     for(var i=0;i<count;i++){
       var x=SHORE+8+hash2(i,101)*(w-SHORE*2-16);
       var y=SHORE+8+hash2(i,211)*(h-SHORE*2-16);
@@ -1318,7 +1383,7 @@ window.RemapWorld=(function(){
     off.width=w; off.height=h;
     var c=off.getContext('2d');
     paintWater(c,w,h,0);
-    paintShore(c,w,h);
+    paintShore(c,w,h,hasMaze);
     if(hasMaze){
       var sorted=(walls||[]).slice().sort(function(a,b){return (a.y+a.h)-(b.y+b.h);});
       for(var i=0;i<sorted.length;i++) paintWall(c,sorted[i]);
@@ -1605,6 +1670,136 @@ window.RemapWorld=(function(){
   }
 
   /* ===================================================================
+     ONE-SHOT EFFECTS
+     Short bursts the page asks for - opening a treasure chest, mostly.
+     They live on the map for under a second and clean themselves up.
+     =================================================================== */
+
+  var effects=[];
+
+  function now(){ return performance.now?performance.now():Date.now(); }
+
+  function addEffect(e){
+    e.start=now();
+    e.life=e.life||1500;
+    effects.push(e);
+    if(effects.length>12) effects.splice(0,effects.length-12);
+  }
+
+  function outlinedText(c,text,x,y,size,fill){
+    c.save();
+    c.font='900 '+size+'px '+FONT;
+    c.textAlign='center'; c.textBaseline='middle';
+    c.lineJoin='round';
+    c.strokeStyle='#1e2a38'; c.lineWidth=size*0.34;
+    c.strokeText(text,x,y);
+    c.fillStyle=fill; c.fillText(text,x,y);
+    c.restore();
+  }
+
+  function paintTreasureBurst(c,e,k){
+    var win=!!e.win;
+    var ease=1-Math.pow(1-k,3);
+    c.save();
+    /* shock ring */
+    if(k<0.55){
+      var rk=k/0.55;
+      c.globalAlpha=(1-rk)*0.9;
+      c.strokeStyle=win?'#ffd341':'#aab6c4';
+      c.lineWidth=5-rk*3;
+      c.beginPath(); c.arc(e.x,e.y,10+rk*36,0,Math.PI*2); c.stroke();
+      c.strokeStyle='rgba(255,255,255,.8)';
+      c.lineWidth=2-rk*1.4;
+      c.stroke();
+    }
+    /* coins / dust thrown out of the chest */
+    var n=win?9:5;
+    for(var i=0;i<n;i++){
+      var a=(Math.PI*2/n)*i-Math.PI/2+hash2(i,e.x)*0.5;
+      var d=(12+ease*34)*(0.7+hash2(i,7)*0.6);
+      var px=e.x+Math.cos(a)*d;
+      var py=e.y+Math.sin(a)*d*0.72-ease*12;
+      c.globalAlpha=Math.max(0,1-k*1.25);
+      if(win){
+        c.fillStyle='#ffd341';
+        c.beginPath(); c.ellipse(px,py,3.6,3.6*(0.5+Math.abs(Math.sin(k*9+i))*0.5),0,0,Math.PI*2); c.fill();
+        c.strokeStyle='#8d5526'; c.lineWidth=1.3; c.stroke();
+      }else{
+        c.fillStyle='rgba(190,200,212,.9)';
+        c.beginPath(); c.arc(px,py,2.6,0,Math.PI*2); c.fill();
+      }
+    }
+    /* the score that floats up out of the chest */
+    c.globalAlpha=k<0.70?1:Math.max(0,1-(k-0.70)/0.30);
+    outlinedText(c,e.text,e.x,e.y-16-ease*30,win?17:14,win?'#ffd341':'#e3e9ef');
+    c.restore();
+  }
+
+  function paintEffects(c,t){
+    for(var i=effects.length-1;i>=0;i--){
+      var e=effects[i];
+      var k=(t-e.start)/e.life;
+      if(k>=1||k<0){ effects.splice(i,1); continue; }
+      if(e.type==='treasure') paintTreasureBurst(c,e,k);
+    }
+  }
+
+  /* A live battle is drawn as a taut link between the two characters with a
+     VS badge on it, so a teacher can see who is fighting whom at a glance. */
+  function paintBattleLinks(c,battles,byId,t,layer){
+    (battles||[]).forEach(function(b){
+      var ids=b.player_ids||[];
+      var a=byId[ids[0]], d=byId[ids[1]];
+      if(!a||!d) return;
+      var gap=Math.hypot(a.x-d.x,a.y-d.y);
+      c.save();
+      if(layer==='ground'){
+        /* a taut rope on the grass - only worth drawing when they are apart */
+        if(gap>20){
+          c.setLineDash([7,6]);
+          c.lineDashOffset=-(t/26)%13;
+          c.lineCap='round';
+          c.strokeStyle='rgba(30,42,56,.55)';
+          c.lineWidth=5;
+          c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(d.x,d.y); c.stroke();
+          c.strokeStyle='#ff6a4d';
+          c.lineWidth=2.6;
+          c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(d.x,d.y); c.stroke();
+          c.setLineDash([]);
+        }
+        /* a glow under both fighters so the pair reads even when stacked */
+        [a,d].forEach(function(p){
+          var g=c.createRadialGradient(p.x,p.y+13,2,p.x,p.y+13,26);
+          g.addColorStop(0,'rgba(255,106,77,.40)');
+          g.addColorStop(1,'rgba(255,106,77,0)');
+          c.fillStyle=g;
+          c.beginPath(); c.ellipse(p.x,p.y+13,26,11,0,0,Math.PI*2); c.fill();
+        });
+      }else{
+        /* the badge rides above the pair, clear of the characters */
+        var pulse=(Math.sin(t/260)+1)/2;
+        var mx=(a.x+d.x)/2;
+        var my=Math.min(a.y,d.y)-34-pulse*2.2;
+        var r=13;
+        c.fillStyle='#ff6a4d';
+        c.beginPath(); c.arc(mx,my,r,0,Math.PI*2); c.fill();
+        c.strokeStyle='#1e2a38'; c.lineWidth=2.8; c.stroke();
+        c.fillStyle='#fff6ec';
+        c.font='900 12px '+FONT;
+        c.textAlign='center'; c.textBaseline='middle';
+        c.fillText('VS',mx,my+0.6);
+        /* little tail pointing down at the fight */
+        c.fillStyle='#ff6a4d';
+        c.beginPath();
+        c.moveTo(mx-5,my+r-2); c.lineTo(mx+5,my+r-2); c.lineTo(mx,my+r+7);
+        c.closePath(); c.fill();
+        c.strokeStyle='#1e2a38'; c.lineWidth=2.4; c.stroke();
+      }
+      c.restore();
+    });
+  }
+
+  /* ===================================================================
      SCENE
      =================================================================== */
 
@@ -1633,6 +1828,14 @@ window.RemapWorld=(function(){
     var solved=o.solvedIds||{has:function(){return false;}};
     (o.chests||[]).forEach(function(ch){ paintChest(c,ch,solved.has(ch.id),t); });
 
+    /* the battle rope sits on the ground, under the characters */
+    var byId=null;
+    if((o.battles||[]).length){
+      byId={};
+      (o.players||[]).forEach(function(p){ byId[p.id]=p; });
+      paintBattleLinks(c,o.battles,byId,t,'ground');
+    }
+
     /* painter's algorithm: anything whose base sits lower on the screen is
        drawn later, so characters really do walk behind the scenery */
     var players=(o.players||[]).slice().sort(function(a,b){return a.y-b.y;});
@@ -1649,6 +1852,9 @@ window.RemapWorld=(function(){
         paintWall(c,wl);
       }
     });
+
+    if(byId) paintBattleLinks(c,o.battles,byId,t,'badge');
+    paintEffects(c,t);
   }
 
   function forget(ids){
@@ -1657,6 +1863,7 @@ window.RemapWorld=(function(){
 
   return {paintScene:paintScene,paintWall:paintWall,paintChest:paintChest,
           paintPlayer:paintPlayer,roundRect:roundRect,forget:forget,
+          burst:addEffect,
           resetGround:function(){groundCache=null;groundKey='';}};
 })();
 """

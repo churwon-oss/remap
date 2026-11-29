@@ -572,6 +572,9 @@ def battle_progress_payload() -> list[dict[str, Any]]:
         rows.append({
             'battle_id': b.id,
             'players': [pa.nickname, pb.nickname],
+            # ids let the map draw a link between the two characters that are
+            # actually fighting, instead of guessing from proximity
+            'player_ids': [pa.id, pb.id],
             'progress': max(b.side_a.current_index, b.side_b.current_index),
             'total': max(len(b.side_a.questions), len(b.side_b.questions)),
         })
@@ -3144,6 +3147,11 @@ __RM_WORLD__
   <span class='countRing' aria-hidden='true'></span>
   <div id='countdownText'>3</div>
 </div>
+<div id='endTransition' aria-hidden='true'>
+  <span class='curtain top'></span>
+  <span class='curtain bottom'></span>
+  <span class='endStamp'>게임 종료</span>
+</div>
 <div id='toast' class='bottom'></div>
 <div id='endScreen'>
   <div class='card awardShell'>
@@ -3458,6 +3466,7 @@ function drawScene(){
     walls:state.mapWalls||[],
     chests:state.treasureChests||[],
     solvedIds:solved,
+    battles:state.battles||[],
     players:getRenderablePlayers(),
     time:(performance.now?performance.now():Date.now()),
     playerOptions:function(p){
@@ -3495,7 +3504,24 @@ function updateBattleTimer(){const remain=state.currentBattle?.remaining ?? 0;ba
 function submitAnswer(selected){if(!state.currentBattle||!state.socket||state.currentBattle.answered)return;state.currentBattle.answered=true;const timeUsed=Math.min(state.settings.question_time_limit,Math.round((Date.now()-state.currentBattle.startTs)/1000));battleChoices.querySelectorAll('.choice').forEach(btn=>{btn.classList.add('locked');btn.disabled=true;if(Number(btn.dataset.index)===selected)btn.classList.add('selected');});if(state.currentBattle.mode==='treasure'){state.socket.send(JSON.stringify({type:'treasure_answer',chest_id:state.currentBattle.chestId,selected,time_used:timeUsed}));}else{state.socket.send(JSON.stringify({type:'answer',battle_id:state.currentBattle.battleId,selected,time_used:timeUsed}));}battleMeta.textContent='채점 중...';}
 function showAnswerFeedback(msg){state.lastFeedbackTs=Date.now();const selected=msg.selected;battleChoices.querySelectorAll('.choice').forEach(btn=>{const idx=Number(btn.dataset.index);if(selected!==null&&idx===Number(selected)){btn.classList.remove('selected');btn.classList.add(msg.correct?'correct':'wrong');}});battleEffect.textContent=msg.timed_out?'시간 초과!':msg.correct?'정답!':'오답!';battleEffect.className=msg.correct?'success':'error';if(state.effectTimer)clearTimeout(state.effectTimer);state.effectTimer=setTimeout(()=>{battleEffect.style.display='none';battleEffect.className='';},650);}
 function showBattleResult(msg){clearTimeout(state.autoResultHide);resultOverlay.style.display='flex';resultCard.className='resultCard '+(msg.result==='win'?'win':msg.result==='lose'?'lose':'draw');resultTitle.textContent=msg.result==='win'?'승리!':msg.result==='lose'?'패배':'무승부';resultText.innerHTML=`상대: <strong>${escapeHtml(msg.opponent)}</strong><br>내 정답: ${Number(msg.my_correct||0)} / 상대 정답: ${Number(msg.opponent_correct||0)}<br>현재 점수: <strong>${Number(msg.my_score||0)}</strong>`;battleOverlay.style.display='none';battleEffect.style.display='none';battleEffect.className='';state.currentBattle=null;resultConfirmBtn.onclick=()=>{resultOverlay.style.display='none'};state.autoResultHide=setTimeout(()=>{resultOverlay.style.display='none'},2800)}
-function showTreasureResult(msg){clearTimeout(state.autoResultHide);resultOverlay.style.display='flex';resultCard.className='resultCard '+(msg.correct?'win':'lose');resultTitle.textContent=msg.correct?'O 보물상자 획득 성공':'X 보물상자 획득 실패';const line=msg.correct?`+${Number(msg.points||0)}점 획득`:(msg.timed_out?'시간 초과':'정답: '+escapeHtml(msg.answer_text||''));resultText.innerHTML=`보물상자 ${Number(msg.chest_index)||''}<br><strong>${line}</strong><br>현재 점수: <strong>${Number(msg.score||0)}</strong>`;battleOverlay.style.display='none';battleEffect.style.display='none';battleEffect.className='';state.currentBattle=null;resultConfirmBtn.onclick=()=>{resultOverlay.style.display='none'};state.autoResultHide=setTimeout(()=>{resultOverlay.style.display='none'},2800)}
+function showTreasureResult(msg){
+  // celebrate on the map where the chest actually is, then show the card
+  try{
+    // the server's treasure_result carries chest_index, not chest_id, so match
+    // on the index first and fall back to the id we stored when it opened
+    const openedId=state.currentBattle&&state.currentBattle.chestId;
+    const chests=state.treasureChests||[];
+    const chest=chests.find(ch=>Number(ch.index)===Number(msg.chest_index))
+             || chests.find(ch=>ch.id===(msg.chest_id||openedId));
+    if(chest&&window.RemapWorld){
+      RemapWorld.burst({
+        type:'treasure', x:Number(chest.x)||0, y:Number(chest.y)||0,
+        win:!!msg.correct, life:msg.correct?1500:1100,
+        text:msg.correct?('+'+Number(msg.points||0)+'점'):(msg.timed_out?'시간 초과':'아쉬워요'),
+      });
+    }
+  }catch(e){}
+  clearTimeout(state.autoResultHide);resultOverlay.style.display='flex';resultCard.className='resultCard '+(msg.correct?'win':'lose');resultTitle.textContent=msg.correct?'O 보물상자 획득 성공':'X 보물상자 획득 실패';const line=msg.correct?`+${Number(msg.points||0)}점 획득`:(msg.timed_out?'시간 초과':'정답: '+escapeHtml(msg.answer_text||''));resultText.innerHTML=`보물상자 ${Number(msg.chest_index)||''}<br><strong>${line}</strong><br>현재 점수: <strong>${Number(msg.score||0)}</strong>`;battleOverlay.style.display='none';battleEffect.style.display='none';battleEffect.className='';state.currentBattle=null;resultConfirmBtn.onclick=()=>{resultOverlay.style.display='none'};state.autoResultHide=setTimeout(()=>{resultOverlay.style.display='none'},2800)}
 function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]))}
 function ordinalMedal(rank){return rank===1?'<svg class="ic" aria-hidden="true"><use href="#ic-trophy"/></svg>':rank<=3?'<svg class="ic" aria-hidden="true"><use href="#ic-medal"/></svg>':'<svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg>'}
 function normalizeCharacterColor(color){const raw=String(color||'').trim();const cleaned=raw.replace(/[^0-9a-fA-F]/g,'');if(cleaned.length===3){return cleaned.split('').map(ch=>ch+ch).join('').toLowerCase();}if(cleaned.length>=6){return cleaned.slice(0,6).toLowerCase();}return '3f8fe0';}
@@ -3540,7 +3566,18 @@ function renderScoreRule(rule){
   const r=rule||{win:3,draw:1,lose:0};
   box.innerHTML=`<span>점수 규칙</span><b class="win">승리 ${Number(r.win)}점</b><span>·</span><b class="draw">무승부 ${Number(r.draw)}점</b><span>·</span><b class="lose">패배 ${Number(r.lose)}점</b><span>→ 최종 점수 = 승리 수 × ${Number(r.win)} + 무승부 수 × ${Number(r.draw)}</span>`;
 }
+function playEndTransition(){
+  const el=document.getElementById('endTransition');
+  if(!el)return;
+  el.style.display='block';
+  el.classList.remove('play');
+  void el.offsetWidth;
+  el.classList.add('play');
+  clearTimeout(state.endTransitionTimer);
+  state.endTransitionTimer=setTimeout(()=>{el.style.display='none';el.classList.remove('play');},1150);
+}
 function showEndScreen(payload){
+  playEndTransition();
   const teamRanks=payload.team_rankings||[];
   const rankings=payload.rankings||[];
   const logs=payload.logs||[];
@@ -4248,6 +4285,7 @@ function renderMap(msg){
     walls:msg.map_walls||[],
     chests:msg.treasure_chests||[],
     solvedIds:{has:function(){return false;}},
+    battles:msg.battles||[],
     players:msg.players||[],
     time:(performance.now?performance.now():Date.now()),
     playerOptions:function(p){

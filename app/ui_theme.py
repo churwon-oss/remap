@@ -204,6 +204,22 @@ ANIMATIONS_CSS = """
                      100%{opacity:1;transform:scale(1) rotate(-4deg)}}
 @keyframes rmRayTurn{to{transform:rotate(360deg)}}
 
+/* --- the curtain between the game and the stage --------------------------- */
+@keyframes rmCurtainTop{0%{transform:translateY(-102%)}
+                        34%{transform:translateY(0)}
+                        62%{transform:translateY(0)}
+                        100%{transform:translateY(-102%)}}
+@keyframes rmCurtainBottom{0%{transform:translateY(102%)}
+                           34%{transform:translateY(0)}
+                           62%{transform:translateY(0)}
+                           100%{transform:translateY(102%)}}
+@keyframes rmStamp{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4) rotate(-10deg)}
+                   36%{opacity:0;transform:translate(-50%,-50%) scale(1.5) rotate(-6deg)}
+                   48%{opacity:1;transform:translate(-50%,-50%) scale(.94) rotate(2deg)}
+                   58%{transform:translate(-50%,-50%) scale(1.04) rotate(-1deg)}
+                   70%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}
+                   100%{opacity:0;transform:translate(-50%,-50%) scale(1.1) rotate(0)}}
+
 /* --- ceremony ------------------------------------------------------------- */
 @keyframes rmCrownFloat{0%,100%{transform:translate(-50%,0) rotate(-7deg)}
                         50%{transform:translate(-50%,-6px) rotate(6deg)}}
