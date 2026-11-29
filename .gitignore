@@ -1,0 +1,5 @@
+# Python bytecode. Regenerated on every run, so it must never be committed:
+# a stale app/__pycache__/main.cpython-313.pyc was tracked in this repo and
+# showed up as a change every time the server started.
+__pycache__/
+*.py[cod]
